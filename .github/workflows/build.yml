@@ -1,0 +1,61 @@
+name: build-ipa
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch web assets (latest PWA)
+        run: |
+          set -e
+          mkdir -p Yibei/web Yibei/Assets.xcassets/AppIcon.appiconset
+          cb=$(date +%s)
+          curl -fsSL "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
+          wc -c Yibei/web/index.html
+          curl -fsSL "https://chenmoailw.github.io/icon-512.png?cb=$cb" -o /tmp/icon-512.png
+          sips -z 1024 1024 /tmp/icon-512.png --out Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png >/dev/null
+          file Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          xcodebuild -project Yibei.xcodeproj -scheme Yibei -configuration Release -sdk iphoneos \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            build 2>&1 | tail -30
+          ls -la build/dd/Build/Products/Release-iphoneos/
+
+      - name: Package unsigned IPA
+        run: |
+          set -e
+          APP=build/dd/Build/Products/Release-iphoneos/Yibei.app
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/Yibei.app
+          cd build
+          zip -qry ../yibei-1.37-ios-unsigned.ipa Payload
+          cd ..
+          ls -lh yibei-1.37-ios-unsigned.ipa
+          unzip -l yibei-1.37-ios-unsigned.ipa | head -20
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.37-${{ github.run_number }}
+          name: 医背 1.37 iOS 未签名 IPA（build ${{ github.run_number }}）
+          files: yibei-1.37-ios-unsigned.ipa
+          body: |
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（目前 1.37）。
+            - 自用安装：Windows 上用 Sideloadly / AltStore，以你的 Apple ID 免费签名后装到 iPhone（免费签名 7 天有效，到期重新拖入签名，数据保留）。
+            - 内容更新：App 启动时会自动从 https://chenmoailw.github.io/ 拉取新版网页，之后 PWA 升级无需重新构建/安装（签名到期除外）。
