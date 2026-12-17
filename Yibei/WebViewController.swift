@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import UserNotifications
 
 /// 弱引用代理，避免 userContentController 强引用 WebViewController 形成循环引用
 final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
@@ -10,10 +11,11 @@ final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
 
     private var webView: WKWebView!
     private var saveHandler: WeakScriptMessageHandler?
+    private var pendingDue: (due: Int, total: Int)?
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
@@ -69,6 +71,20 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         let handler = WeakScriptMessageHandler(self)
         saveHandler = handler
         config.userContentController.add(handler, name: "yibeiSave")
+        config.userContentController.add(handler, name: "yibeiNotify")
+
+        // 1.39：状态栏提醒——申请系统通知权限；网页把今日未完成数量发给原生后，
+        // 由系统通知中心弹顶部横幅并同步 App 角标。
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        center.requestAuthorization(options: [.alert, .badge, .sound]) { [weak self] granted, _ in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if granted, let pending = self.pendingDue {
+                    self.scheduleDueNotification(due: pending.due, total: pending.total)
+                }
+            }
+        }
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -102,6 +118,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
 
     deinit {
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSave")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiNotify")
     }
 
     private func loadLocal() {
@@ -109,9 +126,53 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         webView.load(URLRequest(url: url))
     }
 
+    // MARK: - 1.39 本地通知 / 角标
+
+    private func handleNotify(_ body: [String: Any]) {
+        let due = (body["due"] as? NSNumber)?.intValue ?? 0
+        let total = (body["total"] as? NSNumber)?.intValue ?? 0
+        pendingDue = (due, total)
+        scheduleDueNotification(due: due, total: total)
+    }
+
+    private func scheduleDueNotification(due: Int, total: Int) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { [weak self] settings in
+            let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional || settings.authorizationStatus == .ephemeral
+            guard allowed else { return }
+            DispatchQueue.main.async {
+                guard self != nil else { return }
+                UIApplication.shared.applicationIconBadgeNumber = max(0, due)
+                let content = UNMutableNotificationContent()
+                if due > 0 {
+                    content.title = "医背 · 今日复习提醒"
+                    content.body = "今天还有 \(due) 个知识点尚未完成抽背"
+                } else {
+                    content.title = "医背 · 今日进度"
+                    content.body = "今天的抽背已全部完成，做得很棒"
+                }
+                content.sound = nil
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1.0, repeats: false)
+                let req = UNNotificationRequest(identifier: "yibei-due", content: content, trigger: trigger)
+                center.add(req, completionHandler: nil)
+            }
+        }
+    }
+
+    // 前台也展示系统通知横幅（“手机状态栏推送提示”），而不是被系统吞掉
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
     // MARK: - 导出备份：接收网页传来的 dataURL，写临时文件后弹出系统分享/“存储到文件”
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "yibeiNotify" {
+            if let body = message.body as? [String: Any] { handleNotify(body) }
+            return
+        }
         guard message.name == "yibeiSave",
               let body = message.body as? [String: Any],
               let dataUrl = body["dataUrl"] as? String,
