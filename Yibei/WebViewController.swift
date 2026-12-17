@@ -154,7 +154,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
                 content.sound = nil
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1.0, repeats: false)
                 let req = UNNotificationRequest(identifier: "yibei-due", content: content, trigger: trigger)
-                center.add(req, completionHandler: nil)
+                center.add(req, withCompletionHandler: nil)
             }
         }
     }
