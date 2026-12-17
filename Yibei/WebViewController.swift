@@ -97,7 +97,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.scrollView.minimumZoomScale = 1
         webView.scrollView.maximumZoomScale = 1
-        webView.scrollView.keyboardDismissMode = .interactive
+        // 1.40：禁止滑动网页/编辑区收起键盘，只能点键盘自带的收起键
+        webView.scrollView.keyboardDismissMode = .none
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
         NSLayoutConstraint.activate([
@@ -126,7 +127,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         webView.load(URLRequest(url: url))
     }
 
-    // MARK: - 1.39 本地通知 / 角标
+    // MARK: - 本地通知 / 角标（1.39 起）
 
     private func handleNotify(_ body: [String: Any]) {
         let due = (body["due"] as? NSNumber)?.intValue ?? 0
