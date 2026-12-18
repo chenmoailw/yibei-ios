@@ -28,7 +28,9 @@ jobs:
           file Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
 
       - name: Install xcodegen
-        run: brew install xcodegen
+        run: |
+          set -e
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 
       - name: Generate Xcode project
         run: xcodegen generate
