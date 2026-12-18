@@ -21,7 +21,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.953, green: 0.933, blue: 0.890, alpha: 1) // #f3eee3
+        view.backgroundColor = UIColor(red: 0.984, green: 0.965, blue: 0.910, alpha: 1) // #FBF6E8 圆章波普奶油纸底
 
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalSchemeHandler(), forURLScheme: "yibei")
