@@ -22,7 +22,7 @@ jobs:
           cb=$(date +%s)
           curl -fsSL --max-time 90 "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
           wc -c Yibei/web/index.html
-          grep -o '医背 1.40' Yibei/web/index.html | head -1
+          grep -o '医背 1.41' Yibei/web/index.html | head -1
           curl -fsSL --max-time 45 "https://chenmoailw.github.io/icon-512.png?cb=$cb" -o /tmp/icon-512.png
           sips -z 1024 1024 /tmp/icon-512.png --out Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png >/dev/null
           file Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
@@ -49,19 +49,19 @@ jobs:
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-1.40-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.41-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-1.40-ios-unsigned.ipa
-          unzip -l yibei-1.40-ios-unsigned.ipa | head -20
+          ls -lh yibei-1.41-ios-unsigned.ipa
+          unzip -l yibei-1.41-ios-unsigned.ipa | head -20
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.40-${{ github.run_number }}
-          name: 医背 1.40 iOS 未签名 IPA（build ${{ github.run_number }}）
-          files: yibei-1.40-ios-unsigned.ipa
+          tag_name: v1.41-${{ github.run_number }}
+          name: 医背 1.41 iOS 未签名 IPA（build ${{ github.run_number }}）
+          files: yibei-1.41-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（1.40）。
-            - 1.40 优化：编辑键盘态文字贴底锁定（跟随键盘上方）、取消滑动编辑区收键盘（只点键盘自带的收起键）；页面切回瞬时恢复原滚动位置；主题卡片与导航灯改为颜色呼吸；保留 1.39 原生通知桥（首次打开请允许通知，今日未完成数量通过系统顶部横幅与 App 角标提醒）。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（1.41）。
+            - 1.41 优化：子归纳夹改为一行 4 个方块栅格、知识点另起一行不重叠；键盘抬起前后编辑文本保持编辑框内原位置；点挖空/翻面先弹指向气泡确认，不再误拉键盘；功能栏新增可记忆的键盘锁定胶囊；长按归纳夹 0.7 秒确认删除并进入回收站；未选文字时点挖空/翻面进入待选模式，停止选取后错行弹出确认按钮；保留 1.39 原生通知桥（首次打开请允许通知）。
             - 自用安装：Windows 上用 Sideloadly，以你的 Apple ID 免费签名后装到 iPhone（免费签名 7 天有效，到期重新拖入签名，数据保留）。
             - 内容更新：App 启动时会自动从 https://chenmoailw.github.io/ 拉取新版网页，之后 PWA 升级无需重新构建/安装（签名到期除外）。
