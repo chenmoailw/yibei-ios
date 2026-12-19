@@ -22,7 +22,7 @@ jobs:
           cb=$(date +%s)
           curl -fsSL --max-time 90 "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
           wc -c Yibei/web/index.html
-          grep -o '医背 1.43' Yibei/web/index.html | head -1
+          grep -o '医背 1.44' Yibei/web/index.html | head -1
           curl -fsSL --max-time 45 "https://chenmoailw.github.io/icon-512.png?cb=$cb" -o /tmp/icon-512.png
           sips -z 1024 1024 /tmp/icon-512.png --out Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png >/dev/null
           file Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
@@ -51,19 +51,19 @@ jobs:
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-1.43-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.44-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-1.43-ios-unsigned.ipa
-          unzip -l yibei-1.43-ios-unsigned.ipa | head -20
+          ls -lh yibei-1.44-ios-unsigned.ipa
+          unzip -l yibei-1.44-ios-unsigned.ipa | head -20
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.43-${{ github.run_number }}
-          name: 医背 1.43 iOS 未签名 IPA（build ${{ github.run_number }}）
-          files: yibei-1.43-ios-unsigned.ipa
+          tag_name: v1.44-${{ github.run_number }}
+          name: 医背 1.44 iOS 未签名 IPA（build ${{ github.run_number }}）
+          files: yibei-1.44-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（1.43）。
-            - 1.43 优化：视觉换用「圆章波普」主题——奶油纸点阵、墨线描边与硬投影、圆形图章归纳夹、明黄结构高亮；逐屏重做知识库 / 编辑页 / 抽背 / 复习档案 / 设置 / 我的 / 弹窗；版本号统一显示 V 1.43，功能与交互逻辑保持不变。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（1.44）。
+            - 1.44 优化：编辑页取消 masthead 与独立标题栏，标题并入编辑框第一行（默认标题字号）；工具栏固定三行、键盘弹出不重叠不横滚；修复抽背处气泡提示词；抽背处前后留白；取消编辑弹窗改为就地编辑（取消挖空/翻面、保存修改两按钮小容器）；隐藏涂鸦入口与已有涂鸦板；归纳夹递归删除与回收站树形恢复。
             - 自用安装：Windows 上用 Sideloadly，以你的 Apple ID 免费签名后装到 iPhone（免费签名 7 天有效，到期重新拖入签名，数据保留）。
             - 内容更新：App 启动时会自动从 https://chenmoailw.github.io/ 拉取新版网页，之后 PWA 升级无需重新构建/安装（签名到期除外）。
