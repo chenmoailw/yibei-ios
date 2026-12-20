@@ -22,10 +22,27 @@ jobs:
           cb=$(date +%s)
           curl -fsSL --max-time 90 "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
           wc -c Yibei/web/index.html
-          grep -o '医背 1.44' Yibei/web/index.html | head -1
+          grep -q '医背 1.45' Yibei/web/index.html
           curl -fsSL --max-time 45 "https://chenmoailw.github.io/icon-512.png?cb=$cb" -o /tmp/icon-512.png
           sips -z 1024 1024 /tmp/icon-512.png --out Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png >/dev/null
           file Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+
+      - name: Prepare night launch screen images
+        run: |
+          set -e
+          curl -fsSL --retry 3 --max-time 60 "https://raw.githubusercontent.com/chenmoailw/chenmoailw.github.io/main/mobile-src/src/splash-night.b64.txt" -o /tmp/splash-night.b64
+          python3 - <<'PYCODE'
+          import base64, pathlib
+          raw = ''.join(pathlib.Path('/tmp/splash-night.b64').read_text().split())
+          out = pathlib.Path('Yibei/Assets.xcassets/LaunchSplash.imageset/LaunchSplash@2x.jpg')
+          out.write_bytes(base64.b64decode(raw))
+          print('splash bytes', out.stat().st_size)
+          PYCODE
+          IMG="Yibei/Assets.xcassets/LaunchSplash.imageset"
+          sips -z 2048 1152 "$IMG/LaunchSplash@2x.jpg" --out "$IMG/LaunchSplash@2x.jpg" >/dev/null
+          sips -z 1024 576 "$IMG/LaunchSplash@2x.jpg" --out "$IMG/LaunchSplash@1x.jpg" >/dev/null
+          sips -z 3072 1728 "$IMG/LaunchSplash@2x.jpg" --out "$IMG/LaunchSplash@3x.jpg" >/dev/null
+          ls -lh "$IMG"
 
       - name: Install xcodegen
         run: |
@@ -51,20 +68,20 @@ jobs:
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-1.44-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.45-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-1.44-ios-unsigned.ipa
-          unzip -l yibei-1.44-ios-unsigned.ipa | head -20
+          ls -lh yibei-1.45-ios-unsigned.ipa
+          unzip -l yibei-1.45-ios-unsigned.ipa | head -20
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.44-${{ github.run_number }}
-          name: 医背 1.44 iOS 未签名 IPA（build ${{ github.run_number }}）
-          files: yibei-1.44-ios-unsigned.ipa
+          tag_name: v1.45-${{ github.run_number }}
+          name: 医背 1.45 iOS 未签名 IPA（build ${{ github.run_number }}）
+          files: yibei-1.45-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（1.44）。
-            - 应用图标：本包使用「E 方案 · 黄色书页印」——明黄点阵底、翻开的奶油色书本、珊瑚红脑回印章与墨线硬投影，与 1.44 圆章波普主题一致。
-            - 1.44 优化：编辑页取消 masthead 与独立标题栏，标题并入编辑框第一行（默认标题字号）；工具栏固定三行、键盘弹出不重叠不横滚；修复抽背处气泡提示词；抽背处前后留白；取消编辑弹窗改为就地编辑（取消挖空/翻面、保存修改两按钮小容器）；隐藏涂鸦入口与已有涂鸦板；归纳夹递归删除与回收站树形恢复。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（1.45）。
+            - 应用图标：沿用「E 方案 · 黄色书页印」明黄点阵底、翻开的奶油色书本、珊瑚红脑回印章与墨线硬投影。
+            - 1.45 原生更新：新增夜航开机图 LaunchScreen，从点击图标起全屏显示、启动期间隐藏状态栏，网页开机图淡出后恢复状态栏；系统定时复习提醒（每天 20:00，默认开启，可在 App 设置里开关/修改时间；标题「医背」，正文「今日尚未复习，还有n个知识点等着你」，n=0 不推送），删除应用内假横幅；网页 1.45 的抽背处就地编辑按钮/颜色保留、抽背处行内排版、子归纳夹名称放大、工具栏胶囊、导航长按拖动果冻、24% 视差 440ms 转场、取消双击刷新、切页状态保持、柱状图纵横滚动、全对提示磨砂底板一并生效。
             - 自用安装：Windows 上用 Sideloadly，以你的 Apple ID 免费签名后装到 iPhone（免费签名 7 天有效，到期重新拖入签名，数据保留）。
             - 内容更新：App 启动时会自动从 https://chenmoailw.github.io/ 拉取新版网页，之后 PWA 升级无需重新构建/安装（签名到期除外）。
