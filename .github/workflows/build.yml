@@ -15,20 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch web assets (2.0 PWA + legacy 1.47 fallback)
+      - name: Fetch web assets (1.48 PWA)
         run: |
           set -e
-          mkdir -p Yibei/web/legacy-1.47 Yibei/Assets.xcassets/AppIcon.appiconset
+          mkdir -p Yibei/web Yibei/Assets.xcassets/AppIcon.appiconset
           cb=$(date +%s)
           curl -fsSL --max-time 90 "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
           wc -c Yibei/web/index.html
-          grep -q '医背 2.0' Yibei/web/index.html
-          grep -q '__v2ApplySkin' Yibei/web/index.html
-          # 2.0 的「回退 1.47」会打开同源的 legacy-1.47/index.html：必须一并打入 App 包，否则 WKWebView 内回退会 404
-          curl -fsSL --max-time 90 "https://chenmoailw.github.io/legacy-1.47/index.html?cb=$cb" -o Yibei/web/legacy-1.47/index.html
-          wc -c Yibei/web/legacy-1.47/index.html
-          grep -q 'yibeiBackTo20' Yibei/web/legacy-1.47/index.html
-          test -s Yibei/web/legacy-1.47/index.html
+          grep -q '医背 1.48' Yibei/web/index.html
+          grep -q '__ybV148Debug' Yibei/web/index.html
+          grep -q '__m148FSRS' Yibei/web/index.html
+          grep -q 'yibei_v2_memo_v1' Yibei/web/index.html
+          test -s Yibei/web/index.html
+          ! grep -q 'yibeiBackTo20' Yibei/web/index.html
           curl -fsSL --max-time 45 "https://chenmoailw.github.io/icon-512.png?cb=$cb" -o /tmp/icon-512.png
           sips -z 1024 1024 /tmp/icon-512.png --out Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png >/dev/null
           file Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
@@ -67,10 +66,11 @@ jobs:
             build 2>&1 | tail -40
           ls -la build/dd/Build/Products/Release-iphoneos/
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/web/legacy-1.47/index.html
-          grep -q '医背 2.0' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q 'yibeiBackTo20' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/legacy-1.47/index.html
-          echo 'bundle contains 2.0 web and legacy-1.47 fallback'
+          grep -q '医背 1.48' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q '__ybV148Debug' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q '__m148FSRS' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          test ! -e build/dd/Build/Products/Release-iphoneos/Yibei.app/web/legacy-1.47
+          echo 'bundle contains 1.48 web'
 
       - name: Package unsigned IPA
         run: |
@@ -80,25 +80,24 @@ jobs:
           rm -rf build/Payload/Yibei.app
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-2.0-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.48-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-2.0-ios-unsigned.ipa
-          unzip -l yibei-2.0-ios-unsigned.ipa | head -30
-          unzip -l yibei-2.0-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/legacy-1.47/index.html'
-          unzip -l yibei-2.0-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
+          ls -lh yibei-1.48-ios-unsigned.ipa
+          unzip -l yibei-1.48-ios-unsigned.ipa | head -30
+          unzip -l yibei-1.48-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0-${{ github.run_number }}
-          name: 医背 2.0「青岚」iOS 未签名 IPA（build ${{ github.run_number }}）
-          files: yibei-2.0-ios-unsigned.ipa
+          tag_name: v1.48-${{ github.run_number }}
+          name: 医背 1.48 iOS 未签名 IPA（build 201）
+          files: yibei-1.48-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（2.0「青岚」网页先行版）和 1.47 原版回退副本。
-            - 2.0 网页同步：五 Tab 新导航（知识库 / 抽背 / 复习档案 / 备忘 / 我的）；新增「备忘」——可勾选待办、可搜索编辑的笔记、可自由手绘的画板（多色、粗细、橡皮、撤销、清空、自动保存）。
-            - 2.0 新外观：青岚 · 日间 / 墨青 · 夜间两套完整外观；修复切换主题时还没点完就提前换肤的问题，落定动画结束后才整体换色。
-            - 2.0 评分与排期：记忆分 2.0（按一次答对 / 提示 / 订正 / 看答案分别计分）+ FSRS-4.5 排期；重排归纳夹 → 知识点布局、按钮与导航动效，精简冗余文案。
-            - 回退：IPA 内同时打包 legacy-1.47/index.html，网页内「我的 → 回退 1.47」离线也能打开原版；原版页尾新增「← 返回 2.0」按钮回到新版根页面，两个版本共用本机数据、互不删除新键。1.47 原版 AI 必读仍原样保留在 legacy 页内；2.0 另写了新的 AI 必读。
-            - iOS 原生壳：沿用 1.45 的夜航开机图、启动期间隐藏/恢复状态栏、系统每日复习提醒与本地备份导出桥接；版本号更新为 2.0 (build 200)。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.48）。
+            - 回到 1.47 原版熟悉的版式与交互，底部导航为「知识库 / 抽背 / 复习档案 / 备忘 / 我的」。
+            - 保留新评分 + FSRS-4.5 排期：0–100 记忆分、稳定度/难度与下次间隔；保留全部备忘录功能（待办 / 笔记 / 画板）。
+            - 主题弹窗可选「静笺 / 青岚 / 经典」，三套均支持日间 / 夜间；静笺保留 6 个强调色。
+            - 本包仅内置 1.48 根页面 `Yibei/web/index.html`，不再打包 2.0 的 legacy-1.47 回退副本。
+            - iOS 原生壳沿用之前能力：夜航开机图、启动期间隐藏/恢复状态栏、系统每日复习提醒与本地备份导出桥接；版本号 1.48（build 201）。
             - 自用安装：Windows 上用 Sideloadly，以你的 Apple ID 免费签名后装到 iPhone（免费签名 7 天有效，到期重新拖入签名，数据保留）。这是**未签名 IPA**，不是 App Store 包。
-            - 内容更新：App 启动时会自动从 https://chenmoailw.github.io/ 拉取新版网页；IPA 构建时也会先拉取线上最新 2.0 网页与 legacy-1.47 回退页。若以后更新网页，旧安装会自动更新根页面；旧版内置的 1.47 回退页保持不变。
+            - 内容更新：App 启动时会从 https://chenmoailw.github.io/ 检查并拉取新版网页；如网页已更新，下次启动会自动使用线上最新根页面。

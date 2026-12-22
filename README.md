@@ -1,22 +1,21 @@
 # 医背 iOS · 未签名 IPA 构建仓库
 
-本仓库是「医背」iOS 原生 WKWebView 壳与自动构建脚本。当前主分支同步网页版 **医背 2.0「青岚」**（`MARKETING_VERSION: 2.0`，`CURRENT_PROJECT_VERSION: 200`）。
+本仓库是「医背」iOS 原生 WKWebView 壳与自动构建脚本。当前主分支同步网页版 **医背 1.48**（`MARKETING_VERSION: 1.48`，`CURRENT_PROJECT_VERSION: 201`）。
 
 ## 自动构建
 
 - 推送到 `main` 或手动触发 `.github/workflows/build.yml`（`build-ipa`）。
 - 运行环境：GitHub Actions `macos-15-intel`；`xcodegen` 生成工程，`xcodebuild` 构建未签名 `Release-iphoneos` App，再打包并发布到 GitHub Releases。
-- 产物命名：`yibei-2.0-ios-unsigned.ipa`，Release tag 为 `v2.0-<run_number>`。
-- 构建时从 <https://chenmoailw.github.io/> 拉取最新 `index.html` 作为 `Yibei/web/index.html`，并拉取 `legacy-1.47/index.html` 放入 `Yibei/web/legacy-1.47/index.html`。两者都会以 folder reference 方式打进 `Yibei.app/web/`。
-- `legacy-1.47/index.html` 必须在包内：网页版 2.0 的「我的 → 回退 1.47」会打开同源的 `legacy-1.47/index.html`；原版页尾的「← 返回 2.0」按钮回到 `../index.html`。只打包根页面会导致 App 内回退 404。
+- 产物命名：`yibei-1.48-ios-unsigned.ipa`，Release tag 为 `v1.48-<run_number>`。
+- 构建时从 <https://chenmoailw.github.io/> 拉取最新 `index.html` 作为 `Yibei/web/index.html`，以 folder reference 方式打进 `Yibei.app/web/`。1.48 为单文件离线页面，**不再打包** `legacy-1.47/` 回退副本（`legacy-1.47/` 目录也已从线上站点移除）。
 - 图标取自线上 `icon-512.png` 并用 `sips` 生成 `AppIcon-1024.png`；夜航开机图由线上 `mobile-src/src/splash-night.b64.txt` 解码后生成三档 `LaunchSplash` 图。
 
-## 当前版本要点（2.0）
+## 当前版本要点（1.48）
 
-- 同步网页 2.0：五 Tab（新增「备忘」：待办 / 笔记 / 自由手绘画板）、青岚日间 / 墨青夜间两套外观、主题切换等落定动画再换肤、记忆分 2.0 + FSRS-4.5 排期、精简文案与重排布局。
-- iOS 原生壳沿用此前 1.45 的能力：夜航 LaunchScreen、启动期间隐藏状态栏、系统每日复习提醒（默认 20:00，可改时间/开关）、本地备份导出桥接。
-- 2.0 的根页面与 legacy-1.47 回退页一并打包，离线可用；`WebContent.refreshIfNeeded` 启动时仍会静默拉取线上根页面更新。
-- 版本历史：上一版 Release `v1.45-20`（医背 1.45 iOS 未签名 IPA）仍保留在 Releases 中。
+- 以 1.47 原版为底的旧版式与交互，保留新评分 + FSRS-4.5 排期、备忘录（待办 / 笔记 / 画板）；主题弹窗新增「青岚」，静笺 / 青岚 / 经典三套主题均支持日间 / 夜间切换。
+- iOS 原生壳沿用此前能力：夜航 LaunchScreen、启动期间隐藏状态栏、系统每日复习提醒（默认 20:00，可改时间/开关）、本地备份导出桥接。
+- `WebContent.refreshIfNeeded` 启动时会静默拉取线上根页面更新（`yibei://app/index.html` 优先读本机更新副本，离线兜底读 App 包内置 1.48 页面）。
+- 版本号 1.48（build 201），高于 2.0 的 build 200，可按升级方式安装；上一版 Release `v2.0-21` 仍保留在 Releases 中。
 
 ## 安装说明
 
