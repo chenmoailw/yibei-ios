@@ -38,5 +38,9 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>用于在编辑知识点时直接拍照并插入图片，不会在未操作时访问相机。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于从相册选择图片插入知识点，仅读取你主动选择的照片。</string>
 </dict>
 </plist>

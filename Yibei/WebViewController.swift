@@ -22,6 +22,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     private var notifyTime = "20:00"
     private var notifyDue = 0
     private var notifyTotal = 0
+    private var notifySchedule: [[String: Any]] = []
+    private var todoItems: [[String: Any]] = []
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
     override var prefersStatusBarHidden: Bool { splashHidesStatusBar }
@@ -81,10 +83,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         saveHandler = handler
         config.userContentController.add(handler, name: "yibeiSave")
         config.userContentController.add(handler, name: "yibeiNotify")
+        config.userContentController.add(handler, name: "yibeiTodoNotify")
+        config.userContentController.add(handler, name: "yibeiOpenSettings")
         config.userContentController.add(handler, name: "yibeiSplash")
 
-        // 1.45：系统定时通知——权限在设置开启/首次收到 enabled payload 时申请；
-        // 网页把 {enabled,time,due,total} 发来后按每日固定时间重排。
+        // 1.49：系统本地通知——权限在设置开启/用户点「允许通知」时申请；
+        // 网页把未来 14 天逐日到期安排 {schedule:[{date,due}]} 发来后按每日时间一次性排期。
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         applyNotificationConfig(requestAuthIfNeeded: false)
@@ -134,6 +138,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         NotificationCenter.default.removeObserver(self)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSave")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiNotify")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiTodoNotify")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiOpenSettings")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSplash")
     }
 
@@ -185,6 +191,15 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         }
         notifyDue = max(0, d.integer(forKey: "yibei.notify.due"))
         notifyTotal = max(0, d.integer(forKey: "yibei.notify.total"))
+        var loaded: [[String: Any]] = []
+        if let raw = d.array(forKey: "yibei.notify.schedule") as? [[String: Any]] {
+            for item in raw {
+                guard let date = item["date"] as? String, !date.isEmpty else { continue }
+                let count = max(0, (item["due"] as? NSNumber)?.intValue ?? 0)
+                if count > 0 { loaded.append(["date": date, "due": count]) }
+            }
+        }
+        notifySchedule = loaded
     }
 
     private func saveStoredNotificationConfig() {
@@ -193,6 +208,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         d.set(normalizedTime(notifyTime), forKey: "yibei.notify.time")
         d.set(notifyDue, forKey: "yibei.notify.due")
         d.set(notifyTotal, forKey: "yibei.notify.total")
+        d.set(notifySchedule, forKey: "yibei.notify.schedule")
     }
 
     private func handleNotify(_ body: [String: Any]) {
@@ -204,66 +220,205 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         notifyTime = normalizedTime(rawTime)
         notifyDue = due
         notifyTotal = total
+        var parsed: [[String: Any]] = []
+        if let raw = body["schedule"] as? [[String: Any]] {
+            for item in raw {
+                guard let date = item["date"] as? String, !date.isEmpty else { continue }
+                let count = max(0, (item["due"] as? NSNumber)?.intValue ?? 0)
+                if count > 0 { parsed.append(["date": date, "due": count]) }
+            }
+        }
+        notifySchedule = parsed
         saveStoredNotificationConfig()
-        applyNotificationConfig(requestAuthIfNeeded: true)
+        let needsAuth = (body["requestAuth"] as? Bool) ?? false
+        applyNotificationConfig(requestAuthIfNeeded: needsAuth)
     }
 
-    private func applyNotificationConfig(requestAuthIfNeeded: Bool) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["yibei-due", "yibei-review-daily"])
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            UIApplication.shared.applicationIconBadgeNumber = self.notifyEnabled ? self.notifyDue : 0
+    private func authStatusText(_ status: UNAuthorizationStatus) -> String {
+        switch status {
+        case .authorized, .provisional, .ephemeral:
+            return "authorized"
+        case .denied:
+            return "denied"
+        case .notDetermined:
+            return "notDetermined"
+        @unknown default:
+            return "unknown"
         }
-        guard notifyEnabled else { return }
-        let due = notifyDue
-        center.getNotificationSettings { [weak self] settings in
+    }
+
+    private func isAllowed(_ status: UNAuthorizationStatus) -> Bool {
+        return status == .authorized || status == .provisional || status == .ephemeral
+    }
+
+    private func sendNotificationStatusToWeb(status: String, pending: Int) {
+        let time = normalizedTime(notifyTime)
+        let js = "window.__yb149ApplyNotifyStatus && window.__yb149ApplyNotifyStatus({status:'\(status)',pending:\(pending),time:'\(time)'});"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    private func replaceReviewNotifications(_ center: UNUserNotificationCenter, completion: @escaping (Int) -> Void) {
+        center.getPendingNotificationRequests { [weak self] existing in
             guard let self = self else { return }
-            let allowed = settings.authorizationStatus == .authorized
-                || settings.authorizationStatus == .provisional
-                || settings.authorizationStatus == .ephemeral
-            if allowed {
-                if due > 0 { self.scheduleDailyNotification(due: due, time: self.notifyTime) }
+            let old = existing.map { $0.identifier }.filter {
+                $0.hasPrefix("yibei-review-") || $0 == "yibei-due" || $0 == "yibei-review-daily"
+            }
+            if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: old) }
+            guard self.notifyEnabled else {
+                DispatchQueue.main.async { completion(0) }
                 return
             }
-            if settings.authorizationStatus == .notDetermined && requestAuthIfNeeded {
-                center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-                    guard granted, self.notifyEnabled, self.notifyDue > 0 else { return }
-                    self.scheduleDailyNotification(due: self.notifyDue, time: self.notifyTime)
+            let parts = self.normalizedTime(self.notifyTime).split(separator: ":")
+            let hour = min(23, max(0, parts.first.flatMap { Int($0) } ?? 20))
+            let minute = min(59, max(0, parts.count > 1 ? (Int(parts[1]) ?? 0) : 0))
+            let cal = Calendar.current
+            let df = DateFormatter()
+            df.dateFormat = "yyyy-MM-dd"
+            df.locale = Locale(identifier: "en_US_POSIX")
+            df.timeZone = cal.timeZone
+            let now = Date()
+            let group = DispatchGroup()
+            for item in self.notifySchedule {
+                guard let ds = item["date"] as? String, let dayDate = df.date(from: ds) else { continue }
+                let due = max(0, (item["due"] as? NSNumber)?.intValue ?? 0)
+                if due <= 0 { continue }
+                var comps = cal.dateComponents([.year, .month, .day], from: dayDate)
+                comps.hour = hour
+                comps.minute = minute
+                comps.second = 0
+                guard let fire = cal.date(from: comps), fire > now else { continue }
+                let content = UNMutableNotificationContent()
+                content.title = "医背 · 复习提醒"
+                content.body = "今天有\(due)个知识点到期，记得打开医背抽背。"
+                content.sound = .default
+                content.badge = NSNumber(value: due)
+                content.userInfo = ["date": ds]
+                let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+                let req = UNNotificationRequest(identifier: "yibei-review-\(ds)", content: content, trigger: trigger)
+                group.enter()
+                center.add(req) { _ in group.leave() }
+            }
+            group.notify(queue: .main) {
+                center.getPendingNotificationRequests { reqs in
+                    let pending = reqs.filter { $0.identifier.hasPrefix("yibei-review-") }.count
+                    completion(pending)
                 }
             }
         }
     }
 
-    private func scheduleDailyNotification(due: Int, time: String) {
-        guard notifyEnabled, due > 0 else { return }
+    private func applyNotificationConfig(requestAuthIfNeeded: Bool) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["yibei-due", "yibei-review-daily"])
-        let parts = normalizedTime(time).split(separator: ":")
-        let hour = min(23, max(0, parts.first.flatMap { Int($0) } ?? 20))
-        let minute = min(59, max(0, parts.count > 1 ? (Int(parts[1]) ?? 0) : 0))
-        let content = UNMutableNotificationContent()
-        content.title = "医背"
-        content.body = "今日尚未复习，还有\(due)个知识点等着你"
-        content.sound = .default
-        content.badge = NSNumber(value: due)
-        var comps = DateComponents()
-        comps.hour = hour
-        comps.minute = minute
-        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
-        let req = UNNotificationRequest(identifier: "yibei-review-daily", content: content, trigger: trigger)
-        center.add(req, withCompletionHandler: nil)
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            UIApplication.shared.applicationIconBadgeNumber = self.notifyEnabled ? self.notifyDue : 0
+        }
+        center.getNotificationSettings { [weak self] settings in
+            guard let self = self else { return }
+            let status = self.authStatusText(settings.authorizationStatus)
+            if !self.notifyEnabled {
+                self.replaceReviewNotifications(center) { _ in
+                    self.sendNotificationStatusToWeb(status: status, pending: 0)
+                }
+                return
+            }
+            if self.isAllowed(settings.authorizationStatus) {
+                self.replaceReviewNotifications(center) { pending in
+                    self.sendNotificationStatusToWeb(status: status, pending: pending)
+                }
+                return
+            }
+            if settings.authorizationStatus == .notDetermined && requestAuthIfNeeded {
+                center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+                    center.getNotificationSettings { s2 in
+                        let st2 = self.authStatusText(s2.authorizationStatus)
+                        if granted && self.notifyEnabled {
+                            self.replaceReviewNotifications(center) { pending in
+                                self.sendNotificationStatusToWeb(status: st2, pending: pending)
+                            }
+                        } else {
+                            self.sendNotificationStatusToWeb(status: st2, pending: 0)
+                        }
+                    }
+                }
+                return
+            }
+            // 未授权：清掉陈旧排期并回传状态，网页显示“允许通知 / 去 iPhone 设置开启”
+            self.replaceReviewNotifications(center) { _ in
+                self.sendNotificationStatusToWeb(status: status, pending: 0)
+            }
+        }
+    }
+
+    // MARK: - 待办事项提醒（1.49：一次性本地通知）
+
+    private func handleTodoNotify(_ body: [String: Any]) {
+        let items = (body["items"] as? [[String: Any]]) ?? []
+        todoItems = items
+        applyTodoNotifications(requestAuthIfNeeded: true)
+    }
+
+    private func applyTodoNotifications(requestAuthIfNeeded: Bool) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { [weak self] settings in
+            guard let self = self else { return }
+            if self.isAllowed(settings.authorizationStatus) {
+                self.replaceTodoNotifications(center)
+                return
+            }
+            if settings.authorizationStatus == .notDetermined && requestAuthIfNeeded {
+                center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+                    if granted { self.replaceTodoNotifications(center) }
+                }
+            }
+        }
+    }
+
+    private func replaceTodoNotifications(_ center: UNUserNotificationCenter) {
+        let items = todoItems
+        center.getPendingNotificationRequests { existing in
+            let old = existing.map { $0.identifier }.filter { $0.hasPrefix("yibei-todo-") }
+            if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: old) }
+            let now = Date()
+            for item in items {
+                guard let id = item["id"] as? String, !id.isEmpty else { continue }
+                let atMs = (item["at"] as? NSNumber)?.doubleValue ?? 0
+                if atMs <= 0 { continue }
+                let fire = Date(timeIntervalSince1970: atMs / 1000.0)
+                let delay = fire.timeIntervalSince(now)
+                if delay <= 1 { continue }
+                let text = (item["text"] as? String) ?? "待办事项即将到期"
+                let content = UNMutableNotificationContent()
+                content.title = "医背 · 待办提醒"
+                content.body = text
+                content.sound = .default
+                content.userInfo = ["todoId": id]
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+                let req = UNNotificationRequest(identifier: "yibei-todo-\(id)", content: content, trigger: trigger)
+                center.add(req, withCompletionHandler: nil)
+            }
+        }
     }
 
     @objc private func appDidEnterBackground() {
-        // 进入后台前同步一次到期数量，原生壳据此重排下一次系统通知
-        webView?.evaluateJavaScript("window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue();",
+        // 进入后台前同步一次到期数量与排期，原生壳据此重排系统通知
+        webView?.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
                                     completionHandler: nil)
     }
 
     @objc private func appWillEnterForeground() {
-        webView?.evaluateJavaScript("window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue();",
+        webView?.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
                                     completionHandler: nil)
+    }
+
+    private func openNotificationSettings() {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            }
+        }
     }
 
     // 前台也展示系统通知横幅，而不是被系统吞掉
@@ -280,6 +435,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
             let body = message.body as? [String: Any]
             let visible = (body?["visible"] as? Bool) ?? false
             handleSplashVisible(visible)
+            return
+        }
+        if message.name == "yibeiOpenSettings" {
+            openNotificationSettings()
+            return
+        }
+        if message.name == "yibeiTodoNotify" {
+            if let body = message.body as? [String: Any] { handleTodoNotify(body) }
             return
         }
         if message.name == "yibeiNotify" {
