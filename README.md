@@ -5,7 +5,7 @@
 ## 自动构建
 
 - 推送到 `main` 或手动触发 `.github/workflows/build.yml`（`build-ipa`）。
-- 运行环境：GitHub Actions `macos-15-intel`；`xcodegen` 生成工程，`xcodebuild` 构建未签名 `Release-iphoneos` App，再打包并发布到 GitHub Releases。
+- 运行环境：GitHub Actions `macos-15`；`xcodegen` 生成工程，`xcodebuild` 构建未签名 `Release-iphoneos` App，再打包并发布到 GitHub Releases。
 - 产物命名：`yibei-1.49-ios-unsigned.ipa`，Release tag 为 `v1.49-<run_number>`。
 - 构建时从 <https://chenmoailw.github.io/> 拉取最新 `index.html` 作为 `Yibei/web/index.html`，以 folder reference 方式打进 `Yibei.app/web/`。1.49 为单文件离线页面，**不再打包** `legacy-1.47/` 回退副本。
 - 图标取自线上 `icon-512.png` 并用 `sips` 生成 `AppIcon-1024.png`；夜航开机图由线上 `mobile-src/src/splash-night.b64.txt` 解码后生成三档 `LaunchSplash` 图。
