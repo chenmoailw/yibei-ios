@@ -122,8 +122,6 @@ jobs:
           cd build
           zip -qry ../yibei-1.51-ios-unsigned.ipa Payload
           cd ..
-          zip -qry ../yibei-1.51-ios-unsigned.ipa Payload
-          cd ..
           ls -lh yibei-1.51-ios-unsigned.ipa
           unzip -l yibei-1.51-ios-unsigned.ipa | head -30
           unzip -l yibei-1.51-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
