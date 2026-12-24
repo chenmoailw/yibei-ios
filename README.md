@@ -12,20 +12,21 @@
 
 ## 当前版本要点（1.50）
 
-- 原生壳能力（保留自 1.49）：
+- 原生壳新能力：
   - **复习提醒本地排期**：网页通过 `yibeiNotify` 传入未来 14 天逐日到期安排（`schedule: [{date, due}]`），原生壳按设定时间（默认 20:00）逐日注册一次性系统本地通知，应用关闭后仍会提醒；权限被拒时网页显示「去 iPhone 设置开启」，点击后经 `yibeiOpenSettings` 跳转本应用系统设置页；授权状态经 `window.__yb149ApplyNotifyStatus` 回传。
   - **待办提醒**：网页通过 `yibeiTodoNotify` 传入待办时间，原生壳按到期时刻注册一次性本地通知，标题「医背 · 待办提醒」。
-  - **相机 / 相册权限说明**：`Info.plist` 含 `NSCameraUsageDescription`、`NSPhotoLibraryUsageDescription`，避免网页选择「拍照」时因缺少权限说明闪退；相册选择由系统 PHPicker 完成。
+  - **相机 / 相册权限说明**：`Info.plist` 新增 `NSCameraUsageDescription`、`NSPhotoLibraryUsageDescription`，修复网页里选择「拍照」时因缺少权限说明导致闪退的问题；相册选择由系统 PHPicker 完成。
   - 保留夜航 LaunchScreen、启动期间隐藏/恢复状态栏、本地备份导出桥接与 `WebContent.refreshIfNeeded` 启动静默更新。
 - 版本号 1.50（build 203）。
-- 1.50 为纯网页端迭代：构建时自动拉取线上 1.50 单文件并校验 `医背 1.50`、`__ybV150Booted`、`v150-orb-morph`、`v150-hier-txt` 等标记；已安装的 1.49 IPA 启动时也会静默更新到 1.50 网页。
+- 1.50 为纯网页端迭代：发布构建时自动拉取线上 1.50 单文件并校验 `__ybV150Booted`、`v150-orb-morph` 等标记；已安装的 1.49 IPA 启动时也会静默更新到 1.50 网页。
 - 网页端 1.50 新增：极光/手账两套完整主题、日月变形按钮、编辑区大标题卡片、三级上下级（按钮带文字、回车同级）、唯一归纳夹改名入口。
+- 1.50 修订（版本号仍为 1.50，缓存 `yibei-1.50-v2`）：日间按钮显示深色月牙 + 浅色按键底，夜间按钮显示浅色太阳 + 深色按键底；点击后约 0.62 秒连续变形。
 
 ## 安装说明
 
 Releases 中的 IPA 为**未签名包**，不是 App Store 包。自用需在 Windows 上用 Sideloadly 等工具以个人 Apple ID 免费签名后安装（免费签名 7 天有效，到期重新签名，应用内数据保留）。
 
-> 说明：iOS 原生壳的改动无法在本地 Linux/Windows 编译或真机验证，由 GitHub Actions macOS 构建；相册/拍照与通知授权、锁屏后的到点提醒需要安装到 iPhone 后人工复核。
+> 说明：iOS 原生壳的改动在 Windows 上无法本地编译或真机验证，由 GitHub Actions macOS 构建；相册/拍照与通知授权、锁屏后的到点提醒需要安装到 iPhone 后人工复核。
 
 ## 1.50 网页端同步说明
 
