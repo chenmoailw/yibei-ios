@@ -15,14 +15,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch web assets (1.50 PWA)
+      - name: 一次性同步 1.51 iOS 源码（提交后自动移除标记，后续构建直接使用仓库源码）
+        run: |
+          set -e
+          if [ -f .sync-bundle-151 ]; then
+            URL=$(cat .sync-bundle-151)
+            curl -fsSL --retry 3 --max-time 180 "$URL" -o /tmp/yibei151-ios-src.tgz
+            tar -xzf /tmp/yibei151-ios-src.tgz -C .
+            rm -f .sync-bundle-151
+            git config user.name 'yibei-builder'
+            git config user.email 'builder@users.noreply.github.com'
+            git add -A
+            git diff --cached --quiet || git commit -m "同步医背 1.51 iOS 源码（灵动岛扩展 + 30 天通知） [skip ci]"
+            git push origin HEAD:main
+            echo "1.51 iOS 源码已同步并提交"
+          else
+            echo "无同步标记，使用仓库内源码"
+          fi
+
+      - name: Fetch web assets (1.51 PWA)
         run: |
           set -e
           mkdir -p Yibei/web Yibei/Assets.xcassets/AppIcon.appiconset
           cb=$(date +%s)
           curl -fsSL --max-time 90 "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
           wc -c Yibei/web/index.html
-          grep -q '医背 1.50' Yibei/web/index.html
+          grep -q '医背 1.51' Yibei/web/index.html
+          grep -q '__ybV151' Yibei/web/index.html
+          grep -q 'yibeiLiveActivity' Yibei/web/index.html
+          grep -q '__yb151ApplyLiveState' Yibei/web/index.html
+          grep -q '__yb151TestNotifyResult' Yibei/web/index.html
           grep -q '__ybV149' Yibei/web/index.html
           grep -q '__ybV150Booted' Yibei/web/index.html
           grep -q 'v150-orb-morph' Yibei/web/index.html
@@ -37,6 +59,8 @@ jobs:
           curl -fsSL --max-time 45 "https://chenmoailw.github.io/icon-512.png?cb=$cb" -o /tmp/icon-512.png
           sips -z 1024 1024 /tmp/icon-512.png --out Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png >/dev/null
           file Yibei/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+          sips -z 120 120 /tmp/icon-512.png --out YibeiLiveWidget/Assets.xcassets/LiveIcon.imageset/LiveIcon@3x.png >/dev/null
+          file YibeiLiveWidget/Assets.xcassets/LiveIcon.imageset/LiveIcon@3x.png
 
       - name: Prepare night launch screen images
         run: |
@@ -72,7 +96,13 @@ jobs:
             build 2>&1 | tail -40
           ls -la build/dd/Build/Products/Release-iphoneos/
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '医背 1.50' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q '医背 1.51' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q '__ybV151' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q 'yibeiLiveActivity' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget
+          test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist
+          grep -q 'NSSupportsLiveActivities' build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist
+          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist | grep -q 'com.apple.widgetkit-extension'
           grep -q '__ybV149' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q '__ybV150Booted' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q 'v150-orb-morph' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
@@ -80,7 +110,7 @@ jobs:
           grep -q '__ybV148Debug' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q '__m148FSRS' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           test ! -e build/dd/Build/Products/Release-iphoneos/Yibei.app/web/legacy-1.47
-          echo 'bundle contains 1.50 web'
+          echo 'bundle contains 1.51 web + live widget'
 
       - name: Package unsigned IPA
         run: |
@@ -90,21 +120,24 @@ jobs:
           rm -rf build/Payload/Yibei.app
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-1.50-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.51-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-1.50-ios-unsigned.ipa
-          unzip -l yibei-1.50-ios-unsigned.ipa | head -30
-          unzip -l yibei-1.50-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
+          zip -qry ../yibei-1.51-ios-unsigned.ipa Payload
+          cd ..
+          ls -lh yibei-1.51-ios-unsigned.ipa
+          unzip -l yibei-1.51-ios-unsigned.ipa | head -30
+          unzip -l yibei-1.51-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
+          unzip -l yibei-1.51-ios-unsigned.ipa | grep -q 'PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget'
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.50-${{ github.run_number }}
-          name: 医背 1.50 iOS 未签名 IPA（build 203）
-          files: yibei-1.50-ios-unsigned.ipa
+          tag_name: v1.51-${{ github.run_number }}
+          name: 医背 1.51 iOS 未签名 IPA（build 204）
+          files: yibei-1.51-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.50）。
-            - 1.50 网页端优化：两套完整 UI 新主题「极光 aurora」「手账 paper」（背景/卡片/按钮/导航/弹窗/挖空翻面卡片均独立设计，功能与旧主题一致）；全局日夜按钮修订为「当前日间显示深色月牙 + 浅色按键底，当前夜间显示浅色太阳 + 深色按键底」，点击后约 0.62s 连续变形动画；编辑区独立大标题卡片；正文三级上下级（每级 2 个全角空格，只增删空格不加框，回车默认同级，第 3 级禁用“下级”、第 1 级禁用“上级”，按钮带文字）；归纳夹列表删除多余编辑按钮，只保留当前位置卡片唯一重命名入口；AI 必读协作规则更新。
-            - 保留 1.49 能力：待办与复习本地通知（关闭应用后仍可提醒，需允许通知权限）、相机/相册权限说明与手动翻面、唯一知识点编号、提前复习、复习档案学习指标、五主题共用功能等。
-            - 网页端与原生壳版本号 1.50（build 203）。自用安装：Windows 上用 Sideloadly 以 Apple ID 免费签名安装，免费签名 7 天有效，数据保留。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.51），并内嵌 `YibeiLiveWidget.appex` 灵动岛实时活动扩展。
+            - 1.51 网页端 14 项优化：知识点编码隐藏改 24 枚主题自适应徽章；下级后回车继承缩进 + 行首退格整级退回；图片点击全屏放大（双指/双击/拖动）；未设题数量导航与祖先归纳夹递归角标；iOS 复习系统通知修复（30 天排期、前后台重排、每日保底、5 秒测试通知）；挖空跳过标点；备忘待办未完成角标与悬浮返回/删除；挖空/翻面保持键盘状态；静笺/青岚/极光三主题导航独立重绘；字体颜色 A 随文字颜色实时变化；抽背角标右上移；设置新增「灵动岛显示」。
+            - iOS 16.2+ 灵动岛：真实 Live Activity，显示应用图标，支持系统最大化/最小化形态；需用户开启实时活动权限；仅前台可启动，活跃约 8 小时/锁屏最多约 12 小时（系统限制）。
+            - 网页端与原生壳版本号 1.51（build 204）。免费签名带 Widget Extension 存在安装兼容风险；若安装失败可回退 v1.50 版本。
             - 内容更新：App 启动时会从 https://chenmoailw.github.io/ 检查并拉取新版网页；如网页已更新，下次启动会自动使用线上最新根页面。
