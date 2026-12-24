@@ -31,8 +31,32 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         IPHONEOS_DEPLOYMENT_TARGET: "15.0"
-        MARKETING_VERSION: "1.50"
-        CURRENT_PROJECT_VERSION: "203"
+        MARKETING_VERSION: "1.51"
+        CURRENT_PROJECT_VERSION: "204"
         GENERATE_INFOPLIST_FILE: "NO"
         ENABLE_USER_SCRIPT_SANDBOXING: "NO"
         SWIFT_OPTIMIZATION_LEVEL: "-O"
+    dependencies:
+      - target: YibeiLiveWidget
+        embed: true
+        codeSign: true
+  YibeiLiveWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: YibeiLiveWidget
+        excludes:
+          - Info.plist
+      - path: Yibei/Shared/YibeiLiveAttributes.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chenmoai.yibei.LiveWidget
+        PRODUCT_NAME: YibeiLiveWidget
+        INFOPLIST_FILE: YibeiLiveWidget/Info.plist
+        IPHONEOS_DEPLOYMENT_TARGET: "16.2"
+        MARKETING_VERSION: "1.51"
+        CURRENT_PROJECT_VERSION: "204"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: "YES"
+        GENERATE_INFOPLIST_FILE: "NO"
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"

@@ -83,15 +83,16 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         saveHandler = handler
         config.userContentController.add(handler, name: "yibeiSave")
         config.userContentController.add(handler, name: "yibeiNotify")
+        config.userContentController.add(handler, name: "yibeiNotifyTest")
+        config.userContentController.add(handler, name: "yibeiLiveActivity")
         config.userContentController.add(handler, name: "yibeiTodoNotify")
         config.userContentController.add(handler, name: "yibeiOpenSettings")
         config.userContentController.add(handler, name: "yibeiSplash")
 
         // 1.49：系统本地通知——权限在设置开启/用户点「允许通知」时申请；
-        // 网页把未来 14 天逐日到期安排 {schedule:[{date,due}]} 发来后按每日时间一次性排期。
+        // 网页把未来 30 天逐日安排（含 due=0 保底提醒）{schedule:[{date,due}]} 发来后按每日时间一次性排期。
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        applyNotificationConfig(requestAuthIfNeeded: false)
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -115,6 +116,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         ])
 
         loadLocal()
+        // 1.51：WebView 已创建后再同步通知配置；didFinish 时还会再重发一次，避免初始化回调发到 nil webView
+        applyNotificationConfig(requestAuthIfNeeded: false)
+        LiveActivityController.shared.restoreIfNeeded()
 
         // 启动后静默检查线上新版网页：PWA 更新了，这里下一次启动自动生效，不用重新安装 App
         WebContent.refreshIfNeeded { [weak self] changed in
@@ -138,6 +142,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         NotificationCenter.default.removeObserver(self)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSave")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiNotify")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiNotifyTest")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiLiveActivity")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiTodoNotify")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiOpenSettings")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSplash")
@@ -196,7 +202,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
             for item in raw {
                 guard let date = item["date"] as? String, !date.isEmpty else { continue }
                 let count = max(0, (item["due"] as? NSNumber)?.intValue ?? 0)
-                if count > 0 { loaded.append(["date": date, "due": count]) }
+                /* 1.51：保留 due=0 的每日保底提醒 */
+                loaded.append(["date": date, "due": count])
             }
         }
         notifySchedule = loaded
@@ -225,7 +232,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
             for item in raw {
                 guard let date = item["date"] as? String, !date.isEmpty else { continue }
                 let count = max(0, (item["due"] as? NSNumber)?.intValue ?? 0)
-                if count > 0 { parsed.append(["date": date, "due": count]) }
+                /* 1.51：保留 due=0 的每日保底提醒 */
+                parsed.append(["date": date, "due": count])
             }
         }
         notifySchedule = parsed
@@ -263,7 +271,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         center.getPendingNotificationRequests { [weak self] existing in
             guard let self = self else { return }
             let old = existing.map { $0.identifier }.filter {
-                $0.hasPrefix("yibei-review-") || $0 == "yibei-due" || $0 == "yibei-review-daily"
+                $0.hasPrefix("yibei-review-") || $0.hasPrefix("yibei-test-") || $0 == "yibei-due" || $0 == "yibei-review-daily"
             }
             if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: old) }
             guard self.notifyEnabled else {
@@ -283,7 +291,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
             for item in self.notifySchedule {
                 guard let ds = item["date"] as? String, let dayDate = df.date(from: ds) else { continue }
                 let due = max(0, (item["due"] as? NSNumber)?.intValue ?? 0)
-                if due <= 0 { continue }
                 var comps = cal.dateComponents([.year, .month, .day], from: dayDate)
                 comps.hour = hour
                 comps.minute = minute
@@ -291,9 +298,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
                 guard let fire = cal.date(from: comps), fire > now else { continue }
                 let content = UNMutableNotificationContent()
                 content.title = "医背 · 复习提醒"
-                content.body = "今天有\(due)个知识点到期，记得打开医背抽背。"
+                if due > 0 {
+                    content.body = "今天有\(due)个知识点到期，记得打开医背抽背。"
+                    content.badge = NSNumber(value: due)
+                } else {
+                    /* 1.51：每日保底提醒，避免当天无到期就整天没有通知 */
+                    content.body = "今天暂无到期知识点，可以提前复习或整理笔记。"
+                }
                 content.sound = .default
-                content.badge = NSNumber(value: due)
                 content.userInfo = ["date": ds]
                 let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
                 let req = UNNotificationRequest(identifier: "yibei-review-\(ds)", content: content, trigger: trigger)
@@ -411,6 +423,92 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     @objc private func appWillEnterForeground() {
         webView?.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
                                     completionHandler: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            self?.applyNotificationConfig(requestAuthIfNeeded: false)
+        }
+        LiveActivityController.shared.syncIfStored { [weak self] dict in
+            self?.sendLiveStateToWeb(dict)
+        }
+    }
+
+    // MARK: - 1.51 WebView 加载完成：重发通知排期与状态（修复首次授权后不回传）
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
+                                   completionHandler: nil)
+        LiveActivityController.shared.restoreIfNeeded()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            self?.applyNotificationConfig(requestAuthIfNeeded: false)
+            LiveActivityController.shared.syncIfStored { [weak self] dict in
+                self?.sendLiveStateToWeb(dict)
+            }
+        }
+    }
+
+    // MARK: - 1.51 测试通知 / 灵动岛桥接
+
+    private func handleNotifyTest(_ body: [String: Any]?) {
+        let raw = (body?["seconds"] as? NSNumber)?.doubleValue ?? 5
+        let seconds = max(1.0, min(60.0, raw))
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { [weak self] settings in
+            guard let self = self else { return }
+            if self.isAllowed(settings.authorizationStatus) {
+                self.scheduleTestNotification(center, seconds: seconds)
+                return
+            }
+            if settings.authorizationStatus == .notDetermined {
+                center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+                    if granted {
+                        self.scheduleTestNotification(center, seconds: seconds)
+                    } else {
+                        self.sendNotifyTestResult(ok: false, message: "通知权限未允许，请到 iPhone 设置中开启后再测试。")
+                    }
+                }
+                return
+            }
+            self.sendNotifyTestResult(ok: false, message: "系统通知已被关闭，请到 iPhone 设置 → 医背 → 通知中开启。")
+        }
+    }
+
+    private func scheduleTestNotification(_ center: UNUserNotificationCenter, seconds: Double) {
+        center.getPendingNotificationRequests { existing in
+            let old = existing.map { $0.identifier }.filter { $0.hasPrefix("yibei-test-") }
+            if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: old) }
+            let content = UNMutableNotificationContent()
+            content.title = "医背 · 测试通知"
+            content.body = "系统通知已就绪：到点会提醒今日复习。"
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+            let ident = "yibei-test-\(Int(Date().timeIntervalSince1970))"
+            let req = UNNotificationRequest(identifier: ident, content: content, trigger: trigger)
+            center.add(req) { [weak self] error in
+                if let error = error {
+                    self?.sendNotifyTestResult(ok: false, message: "测试通知添加失败：" + error.localizedDescription)
+                } else {
+                    self?.sendNotifyTestResult(ok: true, message: "")
+                }
+            }
+        }
+    }
+
+    private func sendNotifyTestResult(ok: Bool, message: String) {
+        let payload: [String: Any] = ["ok": ok, "message": message]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        DispatchQueue.main.async { [weak self] in
+            let js = "window.__yb151TestNotifyResult && window.__yb151TestNotifyResult(\(json))"
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    private func sendLiveStateToWeb(_ dict: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let json = String(data: data, encoding: .utf8) else { return }
+        DispatchQueue.main.async { [weak self] in
+            let js = "window.__yb151ApplyLiveState && window.__yb151ApplyLiveState(\(json))"
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
     }
 
     private func openNotificationSettings() {
@@ -447,6 +545,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         }
         if message.name == "yibeiNotify" {
             if let body = message.body as? [String: Any] { handleNotify(body) }
+            return
+        }
+        if message.name == "yibeiNotifyTest" {
+            handleNotifyTest(message.body as? [String: Any])
+            return
+        }
+        if message.name == "yibeiLiveActivity" {
+            let body = message.body as? [String: Any]
+            let enabled = (body?["enabled"] as? Bool) ?? false
+            LiveActivityController.shared.handle(enabled: enabled) { [weak self] dict in
+                self?.sendLiveStateToWeb(dict)
+            }
             return
         }
         guard message.name == "yibeiSave",
