@@ -33,15 +33,17 @@ jobs:
             echo "无同步标记，使用仓库内源码"
           fi
 
-      - name: Fetch web assets (1.51 PWA)
+      - name: Fetch web assets (1.52 PWA)
         run: |
           set -e
           mkdir -p Yibei/web Yibei/Assets.xcassets/AppIcon.appiconset
           cb=$(date +%s)
           curl -fsSL --max-time 90 "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
           wc -c Yibei/web/index.html
-          grep -q '医背 1.51' Yibei/web/index.html
+          grep -q '医背 1.52' Yibei/web/index.html
           grep -q '__ybV151' Yibei/web/index.html
+          grep -q 'dueTodoItems' Yibei/web/index.html
+          grep -q '待办到期显示到灵动岛' Yibei/web/index.html
           grep -q 'yibeiLiveActivity' Yibei/web/index.html
           grep -q '__yb151ApplyLiveState' Yibei/web/index.html
           grep -q '__yb151TestNotifyResult' Yibei/web/index.html
@@ -86,13 +88,7 @@ jobs:
             xcodegen --version
             exit 0
           fi
-          curl -fsSL --retry 3 --max-time 120 "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" -o /tmp/xcodegen.zip
-          rm -rf /tmp/xcodegen-dist && mkdir -p /tmp/xcodegen-dist
-          unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen-dist
-          sudo mkdir -p /usr/local/bin /usr/local/share
-          sudo cp /tmp/xcodegen-dist/bin/xcodegen /usr/local/bin/xcodegen
-          sudo cp -R /tmp/xcodegen-dist/share/xcodegen /usr/local/share/xcodegen
-          sudo chmod +x /usr/local/bin/xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           xcodegen --version
 
       - name: Generate Xcode project
@@ -107,9 +103,12 @@ jobs:
             build 2>&1 | tail -40
           ls -la build/dd/Build/Products/Release-iphoneos/
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '医背 1.51' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q '医背 1.52' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q '__ybV151' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q 'dueTodoItems' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q 'yibeiLiveActivity' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleShortVersionString" => "1.52"'
+          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleVersion" => "206"'
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist
           grep -q 'NSSupportsLiveActivities' build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist
@@ -121,7 +120,7 @@ jobs:
           grep -q '__ybV148Debug' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q '__m148FSRS' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           test ! -e build/dd/Build/Products/Release-iphoneos/Yibei.app/web/legacy-1.47
-          echo 'bundle contains 1.51 web + live widget'
+          echo 'bundle contains 1.52 web + live widget'
 
       - name: Package unsigned IPA
         run: |
@@ -131,23 +130,23 @@ jobs:
           rm -rf build/Payload/Yibei.app
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-1.51-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.52-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-1.51-ios-unsigned.ipa
-          unzip -l yibei-1.51-ios-unsigned.ipa | head -30
-          unzip -l yibei-1.51-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
-          unzip -l yibei-1.51-ios-unsigned.ipa | grep -q 'PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget'
+          ls -lh yibei-1.52-ios-unsigned.ipa
+          unzip -l yibei-1.52-ios-unsigned.ipa | head -30
+          unzip -l yibei-1.52-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
+          unzip -l yibei-1.52-ios-unsigned.ipa | grep -q 'PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget'
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.51-${{ github.run_number }}
-          name: 医背 1.51 iOS 未签名 IPA（build 205）
-          files: yibei-1.51-ios-unsigned.ipa
+          tag_name: v1.52-${{ github.run_number }}
+          name: 医背 1.52 iOS 未签名 IPA（build 206）
+          files: yibei-1.52-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.51），并内嵌 `YibeiLiveWidget.appex` 灵动岛实时活动扩展。
-            - build 205 热修：修复复习提醒重排时误删「5 秒后测试通知」排期的问题（5 秒测试通知与每日 30 天复习通知现在可以同时保留）。
-            - 1.51 网页端 14 项优化：知识点编码隐藏改 24 枚主题自适应徽章；下级后回车继承缩进 + 行首退格整级退回；图片点击全屏放大（双指/双击/拖动）；未设题数量导航与祖先归纳夹递归角标；iOS 复习系统通知修复（30 天排期、前后台重排、每日保底、5 秒测试通知）；挖空跳过标点；备忘待办未完成角标与悬浮返回/删除；挖空/翻面保持键盘状态；静笺/青岚/极光三主题导航独立重绘；字体颜色 A 随文字颜色实时变化；抽背角标右上移；设置新增「灵动岛显示」。
-            - iOS 16.2+ 灵动岛：真实 Live Activity，显示应用图标，支持系统最大化/最小化形态；需用户开启实时活动权限；仅前台可启动，活跃约 8 小时/锁屏最多约 12 小时（系统限制）。
-            - 网页端与原生壳版本号 1.51（build 205）。免费签名带 Widget Extension 存在安装兼容风险；若安装失败可回退 v1.50 版本。
-            - 内容更新：App 启动时会从 https://chenmoailw.github.io/ 检查并拉取新版网页；如网页已更新，下次启动会自动使用线上最新根页面。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.52），并内嵌 `YibeiLiveWidget.appex` 灵动岛实时活动扩展。
+            - 1.52 待办到期绑定灵动岛：未完成且到期的待办显示在灵动岛/锁屏实时活动（标题 + 到期时间）；多条到期显示最早一条并提示其余条数；完成 / 删除 / 清除提醒后立即结束关闭。
+            - 灵动岛空闲态保留应用图标显示；待办完成关闭后本次运行不自动重启空闲图标，重新开启开关或下次冷启动恢复。
+            - iOS 限制：Live Activity 只能前台发起/更新；后台到点仍由系统本地通知提醒，点通知或回到 App 后立即同步；活跃约 8 小时/锁屏约 12 小时。
+            - 保留 1.51 修复：build 205 修复复习提醒重排误删 5 秒测试通知；1.51 网页端 14 项优化、30 天复习通知、灵动岛扩展。
+            - 网页端与原生壳版本号 1.52（build 206）。内容更新：App 启动时会从 https://chenmoailw.github.io/ 拉取最新网页；本版仍需安装新 IPA 才能获得原生待办灵动岛能力。
