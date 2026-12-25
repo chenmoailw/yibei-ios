@@ -15,33 +15,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 一次性同步 1.51 iOS 源码（提交后自动移除标记，后续构建直接使用仓库源码）
+      - name: 一次性同步 1.53 iOS 源码（提交后自动移除标记，后续构建直接使用仓库源码）
         run: |
           set -e
-          if [ -f .sync-bundle-151 ]; then
-            URL=$(cat .sync-bundle-151)
-            curl -fsSL --retry 3 --max-time 180 "$URL" -o /tmp/yibei151-ios-src.tgz
-            tar -xzf /tmp/yibei151-ios-src.tgz -C .
-            rm -f .sync-bundle-151
+          if [ -f .sync-bundle-153 ]; then
+            URL=$(tr -d '\r\n' < .sync-bundle-153)
+            curl -fsSL --retry 3 --max-time 180 "$URL" -o /tmp/yibei153-ios-src.tgz
+            tar -xzf /tmp/yibei153-ios-src.tgz -C .
+            rm -f .sync-bundle-153
             git config user.name 'yibei-builder'
             git config user.email 'builder@users.noreply.github.com'
             git add -A
-            git diff --cached --quiet || git commit -m "同步医背 1.51 iOS 源码（灵动岛扩展 + 30 天通知） [skip ci]"
+            git diff --cached --quiet || git commit -m "同步医背 1.53 iOS 源码（灵动岛待办卡片 + 头像选图） [skip ci]"
             git push origin HEAD:main
-            echo "1.51 iOS 源码已同步并提交"
+            echo "1.53 iOS 源码已同步并提交"
           else
             echo "无同步标记，使用仓库内源码"
           fi
 
-      - name: Fetch web assets (1.52 PWA)
+      - name: Fetch web assets (1.53 PWA)
         run: |
           set -e
           mkdir -p Yibei/web Yibei/Assets.xcassets/AppIcon.appiconset
           cb=$(date +%s)
           curl -fsSL --max-time 90 "https://chenmoailw.github.io/index.html?cb=$cb" -o Yibei/web/index.html
           wc -c Yibei/web/index.html
-          grep -q '医背 1.52' Yibei/web/index.html
+          grep -q '医背 1.53' Yibei/web/index.html
           grep -q '__ybV151' Yibei/web/index.html
+          grep -q '__ybV152' Yibei/web/index.html
+          grep -q 'pendingTodoItems152' Yibei/web/index.html
+          grep -q 'v152-mi-avatar' Yibei/web/index.html
           grep -q 'dueTodoItems' Yibei/web/index.html
           grep -q '待办到期显示到灵动岛' Yibei/web/index.html
           grep -q 'yibeiLiveActivity' Yibei/web/index.html
@@ -103,12 +106,14 @@ jobs:
             build 2>&1 | tail -40
           ls -la build/dd/Build/Products/Release-iphoneos/
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '医背 1.52' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q '医背 1.53' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q '__ybV151' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q '__ybV152' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
+          grep -q 'pendingTodoItems152' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q 'dueTodoItems' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q 'yibeiLiveActivity' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleShortVersionString" => "1.52"'
-          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleVersion" => "206"'
+          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleShortVersionString" => "1.53"'
+          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleVersion" => "207"'
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget
           test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist
           grep -q 'NSSupportsLiveActivities' build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist
@@ -120,7 +125,7 @@ jobs:
           grep -q '__ybV148Debug' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           grep -q '__m148FSRS' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
           test ! -e build/dd/Build/Products/Release-iphoneos/Yibei.app/web/legacy-1.47
-          echo 'bundle contains 1.52 web + live widget'
+          echo 'bundle contains 1.53 web + live widget'
 
       - name: Package unsigned IPA
         run: |
@@ -130,23 +135,24 @@ jobs:
           rm -rf build/Payload/Yibei.app
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-1.52-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.53-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-1.52-ios-unsigned.ipa
-          unzip -l yibei-1.52-ios-unsigned.ipa | head -30
-          unzip -l yibei-1.52-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
-          unzip -l yibei-1.52-ios-unsigned.ipa | grep -q 'PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget'
+          ls -lh yibei-1.53-ios-unsigned.ipa
+          unzip -l yibei-1.53-ios-unsigned.ipa | head -30
+          unzip -l yibei-1.53-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
+          unzip -l yibei-1.53-ios-unsigned.ipa | grep -q 'PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget'
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.52-${{ github.run_number }}
-          name: 医背 1.52 iOS 未签名 IPA（build 206）
-          files: yibei-1.52-ios-unsigned.ipa
+          tag_name: v1.53-${{ github.run_number }}
+          name: 医背 1.53 iOS 未签名 IPA（build 207）
+          files: yibei-1.53-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.52），并内嵌 `YibeiLiveWidget.appex` 灵动岛实时活动扩展。
-            - 1.52 待办到期绑定灵动岛：未完成且到期的待办显示在灵动岛/锁屏实时活动（标题 + 到期时间）；多条到期显示最早一条并提示其余条数；完成 / 删除 / 清除提醒后立即结束关闭。
-            - 灵动岛空闲态保留应用图标显示；待办完成关闭后本次运行不自动重启空闲图标，重新开启开关或下次冷启动恢复。
-            - iOS 限制：Live Activity 只能前台发起/更新；后台到点仍由系统本地通知提醒，点通知或回到 App 后立即同步；活跃约 8 小时/锁屏约 12 小时。
-            - 保留 1.51 修复：build 205 修复复习提醒重排误删 5 秒测试通知；1.51 网页端 14 项优化、30 天复习通知、灵动岛扩展。
-            - 网页端与原生壳版本号 1.52（build 206）。内容更新：App 启动时会从 https://chenmoailw.github.io/ 拉取最新网页；本版仍需安装新 IPA 才能获得原生待办灵动岛能力。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.53），并内嵌 `YibeiLiveWidget.appex` 灵动岛实时活动扩展。
+            - 1.53 灵动岛只显示「未完成且设了提醒」的待办（按到期时间升序，已到期优先）；没有这类待办时不启动、不显示空闲图标、不发系统通知；全部完成 / 删除 / 清除提醒后立即同步关闭。
+            - 灵动岛最大化采用「待办卡片」：顶部左应用图标 +「待办提醒」、右到期/剩余时间；中间待办正文最多 2 行；底部橙条「还有 N 项未完成 · 最早 xx:xx 到期」；点整卡打开医背。紧凑态「图标 + 感叹号/数量」，最小态仅图标。
+            - 1.53 原生壳支持头像上传：网页「我的信息 → 点击头像」通过系统 PHPicker 选图，无需额外相册权限。
+            - 保留 1.51/1.52 修复：30 天复习通知排期、5 秒测试通知、待办提醒本地通知、离线外壳与启动静默更新。
+            - iOS 限制：Live Activity 只能由 App 前台发起/更新；后台到点仍由系统本地通知提醒，点通知或回到 App 后立即同步；活跃约 8 小时 / 锁屏约 12 小时。
+            - 网页端与原生壳版本号 1.53（build 207）。App 启动时会从 https://chenmoailw.github.io/ 拉取最新网页；本版仍需安装新 IPA 才能获得原生灵动岛与头像上传能力。
