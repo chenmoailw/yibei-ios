@@ -115,6 +115,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
 
+        LiveActivityController.shared.onStateChange = { [weak self] dict in
+            self?.sendLiveStateToWeb(dict)
+        }
         loadLocal()
         // 1.51：WebView 已创建后再同步通知配置；didFinish 时还会再重发一次，避免初始化回调发到 nil webView
         applyNotificationConfig(requestAuthIfNeeded: false)
@@ -140,6 +143,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     deinit {
         splashFallbackWorkItem?.cancel()
         NotificationCenter.default.removeObserver(self)
+        LiveActivityController.shared.onStateChange = nil
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSave")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiNotify")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiNotifyTest")
@@ -270,8 +274,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     private func replaceReviewNotifications(_ center: UNUserNotificationCenter, completion: @escaping (Int) -> Void) {
         center.getPendingNotificationRequests { [weak self] existing in
             guard let self = self else { return }
+            // 注意：这里只清理旧的复习排期，绝不能删除 yibei-test-*；
+            // 测试通知发出成功后网页会在 400ms 后重排复习通知，若一并删除会把 5 秒测试通知提前取消。
             let old = existing.map { $0.identifier }.filter {
-                $0.hasPrefix("yibei-review-") || $0.hasPrefix("yibei-test-") || $0 == "yibei-due" || $0 == "yibei-review-daily"
+                $0.hasPrefix("yibei-review-") || $0 == "yibei-due" || $0 == "yibei-review-daily"
             }
             if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: old) }
             guard self.notifyEnabled else {
@@ -368,8 +374,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
 
     private func handleTodoNotify(_ body: [String: Any]) {
         let items = (body["items"] as? [[String: Any]]) ?? []
-        todoItems = items
-        applyTodoNotifications(requestAuthIfNeeded: true)
+        let due = (body["due"] as? [[String: Any]]) ?? []
+        let liveOnly = (body["liveOnly"] as? Bool) ?? false
+        if !liveOnly {
+            todoItems = items
+            applyTodoNotifications(requestAuthIfNeeded: true)
+        }
+        /* 1.52：到期待办绑定灵动岛；完成全部到期待办后控制器立即结束实时活动 */
+        LiveActivityController.shared.syncDueTodos(due)
+    }
+
+    private func syncTodoStateToNative() {
+        webView?.evaluateJavaScript("window.__v149RescheduleTodo && window.__v149RescheduleTodo();", completionHandler: nil)
     }
 
     private func applyTodoNotifications(requestAuthIfNeeded: Bool) {
@@ -418,11 +434,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         // 进入后台前同步一次到期数量与排期，原生壳据此重排系统通知
         webView?.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
                                     completionHandler: nil)
+        syncTodoStateToNative()
     }
 
     @objc private func appWillEnterForeground() {
         webView?.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
                                     completionHandler: nil)
+        syncTodoStateToNative()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             self?.applyNotificationConfig(requestAuthIfNeeded: false)
         }
@@ -436,6 +454,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
                                    completionHandler: nil)
+        syncTodoStateToNative()
         LiveActivityController.shared.restoreIfNeeded()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
             self?.applyNotificationConfig(requestAuthIfNeeded: false)
