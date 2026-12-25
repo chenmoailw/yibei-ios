@@ -2,6 +2,7 @@
 import UIKit
 import WebKit
 import UserNotifications
+import PhotosUI
 
 /// 弱引用代理，避免 userContentController 强引用 WebViewController 形成循环引用
 final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
@@ -12,7 +13,7 @@ final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, PHPickerViewControllerDelegate, UNUserNotificationCenterDelegate {
 
     private var webView: WKWebView!
     private var saveHandler: WeakScriptMessageHandler?
@@ -24,6 +25,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     private var notifyTotal = 0
     private var notifySchedule: [[String: Any]] = []
     private var todoItems: [[String: Any]] = []
+    /// 1.53：网页 <input type="file">（我的信息 → 上传头像）的系统相册选择回调
+    private var filePickerCompletion: (([URL]?) -> Void)?
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
     override var prefersStatusBarHidden: Bool { splashHidesStatusBar }
@@ -96,6 +99,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = nightBg
         webView.scrollView.backgroundColor = nightBg
@@ -380,8 +384,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
             todoItems = items
             applyTodoNotifications(requestAuthIfNeeded: true)
         }
-        /* 1.52：到期待办绑定灵动岛；完成全部到期待办后控制器立即结束实时活动 */
-        LiveActivityController.shared.syncDueTodos(due)
+        /* 1.53：灵动岛只显示「未完成且设了提醒」的待办 = items + due；
+           没有这类待办时不启动/立即结束实时活动，全部完成后同步关闭 */
+        LiveActivityController.shared.syncTodos(items: items, due: due)
     }
 
     private func syncTodoStateToNative() {
@@ -613,6 +618,53 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         DispatchQueue.main.async { [weak self] in
             let js = "window.__yibeiSaveResolve && window.__yibeiSaveResolve(\(ok ? "true" : "false"))"
             self?.webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    // MARK: - 1.53 头像上传：把网页 <input type=file> 接到系统相册选择器（PHPicker，无需相册权限）
+
+    func webView(_ webView: WKWebView,
+                 runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping ([URL]?) -> Void) {
+        guard filePickerCompletion == nil else {
+            completionHandler(nil)
+            return
+        }
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        filePickerCompletion = completionHandler
+        DispatchQueue.main.async { [weak self] in
+            self?.present(picker, animated: true, completion: nil)
+        }
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true, completion: nil)
+        let completion = filePickerCompletion
+        filePickerCompletion = nil
+        guard let provider = results.first?.itemProvider,
+              provider.canLoadObject(ofClass: UIImage.self) else {
+            completion?([])
+            return
+        }
+        provider.loadObject(ofClass: UIImage.self) { image, _ in
+            guard let image = image as? UIImage,
+                  let data = image.jpegData(compressionQuality: 0.88) else {
+                DispatchQueue.main.async { completion?([]) }
+                return
+            }
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("yibei-avatar-\(UUID().uuidString).jpg")
+            do {
+                try data.write(to: url, options: .atomic)
+                DispatchQueue.main.async { completion?([url]) }
+            } catch {
+                DispatchQueue.main.async { completion?([]) }
+            }
         }
     }
 

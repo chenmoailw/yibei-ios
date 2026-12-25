@@ -2,61 +2,231 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
+// MARK: - 医背 1.53 灵动岛配色与文案
+
+private enum YBWidgetStyle {
+    static let background = Color(red: 0.075, green: 0.235, blue: 0.212)   // 深墨绿底
+    static let orange = Color(red: 0.965, green: 0.659, blue: 0.271)       // 底部橙条
+    static let orangeInk = Color(red: 0.231, green: 0.137, blue: 0.0)      // 橙条上的深色字
+    static let gold = Color(red: 1.0, green: 0.824, blue: 0.478)           // 标题金
+    static let alertRed = Color(red: 0.86, green: 0.30, blue: 0.18)        // 已到期徽章
+}
+
+private let ybClockFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "zh_CN")
+    f.dateFormat = "HH:mm"
+    return f
+}()
+
+private func ybIsOverdue(_ due: Date?, now: Date) -> Bool {
+    guard let due = due else { return false }
+    return due <= now
+}
+
+/// 右上角“到期/剩余时间”：已到期 / x 分钟后 / x 小时 y 分后 / x 天后
+private func ybDueText(_ due: Date?, now: Date) -> String {
+    guard let due = due else { return "待办提醒" }
+    let diff = due.timeIntervalSince(now)
+    if diff <= 0 { return "已到期" }
+    if diff < 3600 {
+        return "\(max(1, Int(ceil(diff / 60.0)))) 分钟后"
+    }
+    if diff < 86400 {
+        let totalMinutes = Int(ceil(diff / 60.0))
+        let h = totalMinutes / 60
+        let m = totalMinutes % 60
+        return m > 0 ? "\(h) 小时 \(m) 分后" : "\(h) 小时后"
+    }
+    let totalHours = Int(ceil(diff / 3600.0))
+    let d = totalHours / 24
+    let h = totalHours % 24
+    return h > 0 ? "\(d) 天 \(h) 小时后" : "\(d) 天后"
+}
+
+@ViewBuilder
+private func ybDueBadge(due: Date?, now: Date, fontSize: CGFloat = 12, paddingH: CGFloat = 8, paddingV: CGFloat = 4) -> some View {
+    let overdue = ybIsOverdue(due, now: now)
+    HStack(spacing: 4) {
+        Image(systemName: overdue ? "exclamationmark.circle.fill" : "clock.fill")
+            .font(.system(size: fontSize - 1, weight: .bold))
+        Text(ybDueText(due, now: now))
+            .font(.system(size: fontSize, weight: .bold))
+            .monospacedDigit()
+            .lineLimit(1)
+    }
+    .foregroundColor(overdue ? .white : YBWidgetStyle.gold)
+    .padding(.horizontal, paddingH)
+    .padding(.vertical, paddingV)
+    .background(overdue ? YBWidgetStyle.alertRed : Color.white.opacity(0.10))
+    .clipShape(Capsule())
+}
+
+/// 底部橙条：“还有 N 项未完成 · 最早 xx:xx 到期”
+private func ybBottomBar(count: Int, due: Date?) -> some View {
+    let n = max(1, count)
+    let timeText = due.map { ybClockFormatter.string(from: $0) } ?? "--:--"
+    return HStack(spacing: 6) {
+        Image(systemName: "list.bullet.clipboard.fill")
+            .font(.system(size: 11, weight: .bold))
+        Text("还有 \(n) 项未完成 · 最早 \(timeText) 到期")
+            .font(.system(size: 11.5, weight: .bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+        Spacer(minLength: 0)
+    }
+    .foregroundColor(YBWidgetStyle.orangeInk)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 7)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(YBWidgetStyle.orange)
+    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+}
+
+// MARK: - 锁屏 / 通知中心卡片（方案 A · 待办卡片）
+
+@available(iOS 16.2, *)
+private struct YibeiLockCardView: View {
+    let state: YibeiLiveAttributes.ContentState
+
+    var body: some View {
+        TimelineView(.periodic(from: Date(), by: 30)) { timeline in
+            let now = timeline.date
+            VStack(alignment: .leading, spacing: 10) {
+                // 顶部：左「应用图标 + 待办提醒」，右「到期/剩余时间」
+                HStack(spacing: 8) {
+                    Image("LiveIcon")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 28, height: 28)
+                        .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                    Text("待办提醒")
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundColor(YBWidgetStyle.gold)
+                    Spacer(minLength: 6)
+                    ybDueBadge(due: state.dueAt, now: now)
+                }
+                // 中间：待办正文最多 2 行
+                Text(state.todoText ?? "待办事项")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.80)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // 底部：橙条
+                ybBottomBar(count: state.dueCount ?? 1, due: state.dueAt)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .activityBackgroundTint(YBWidgetStyle.background)
+        .activitySystemActionForegroundColor(.white)
+        .widgetURL(URL(string: "yibei://app/index.html"))
+    }
+}
+
+@available(iOS 16.2, *)
+private struct YibeiExpandedLeading: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image("LiveIcon")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 24, height: 24)
+                .clipShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+            Text("待办提醒")
+                .font(.system(size: 13, weight: .heavy))
+                .foregroundColor(YBWidgetStyle.gold)
+                .lineLimit(1)
+        }
+    }
+}
+
+@available(iOS 16.2, *)
+private struct YibeiExpandedTrailing: View {
+    let state: YibeiLiveAttributes.ContentState
+
+    var body: some View {
+        TimelineView(.periodic(from: Date(), by: 30)) { timeline in
+            ybDueBadge(due: state.dueAt, now: timeline.date, fontSize: 11, paddingH: 7, paddingV: 3)
+        }
+    }
+}
+
+@available(iOS 16.2, *)
+private struct YibeiExpandedBottom: View {
+    let state: YibeiLiveAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(state.todoText ?? "待办事项")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(.white)
+                .lineLimit(2)
+                .minimumScaleFactor(0.82)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ybBottomBar(count: state.dueCount ?? 1, due: state.dueAt)
+        }
+        .padding(.top, 2)
+    }
+}
+
+@available(iOS 16.2, *)
+private struct YibeiCompactTrailing: View {
+    let state: YibeiLiveAttributes.ContentState
+
+    var body: some View {
+        TimelineView(.periodic(from: Date(), by: 30)) { timeline in
+            let overdue = ybIsOverdue(state.dueAt, now: timeline.date)
+            if overdue {
+                // 紧凑态：已到期显示感叹号
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(YBWidgetStyle.orange)
+            } else {
+                // 紧凑态：未到期显示未完成待办数量
+                Text("\(max(1, state.dueCount ?? 1))")
+                    .font(.system(size: 14, weight: .heavy))
+                    .monospacedDigit()
+                    .foregroundColor(YBWidgetStyle.orange)
+            }
+        }
+    }
+}
+
+// MARK: - Widget
+
 @available(iOS 16.2, *)
 struct YibeiLiveWidgetEntryView: View {
     let context: ActivityViewContext<YibeiLiveAttributes>
 
-    private var isTodo: Bool { context.state.hasDueTodo }
+    private var hasTodo: Bool { context.state.hasTodo }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image("LiveIcon")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                if isTodo {
-                    HStack(spacing: 6) {
-                        Text("待办到期")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(Color(red: 0.98, green: 0.80, blue: 0.45))
-                        if let due = context.state.dueAt {
-                            Text(due, style: .time)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.78))
-                        }
-                    }
-                    Text(context.state.todoText ?? "")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                    if let n = context.state.dueCount, n > 1 {
-                        Text("另有 \(n - 1) 项待办已到期")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.72))
-                    }
-                } else {
-                    Text("医背")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(.white)
-                    Text("应用图标已显示在灵动岛")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.72))
-                }
+        if hasTodo {
+            YibeiLockCardView(state: context.state)
+        } else {
+            // 1.53 正常不会出现空闲态；仅兜底旧版本残留活动，不展示应用图标空闲文案
+            HStack(spacing: 10) {
+                Image("LiveIcon")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 30, height: 30)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Text("医背 · 暂无未完成待办")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.86))
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
-            if isTodo {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(Color(red: 0.98, green: 0.80, blue: 0.45))
-            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .activityBackgroundTint(YBWidgetStyle.background)
+            .activitySystemActionForegroundColor(.white)
+            .widgetURL(URL(string: "yibei://app/index.html"))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .activityBackgroundTint(Color(red: 0.13, green: 0.39, blue: 0.34))
-        .activitySystemActionForegroundColor(.white)
-        .widgetURL(URL(string: "yibei://app/index.html"))
     }
 }
 
@@ -68,65 +238,35 @@ struct YibeiLiveWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image("LiveIcon")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 34, height: 34)
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    YibeiExpandedLeading()
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if context.state.hasDueTodo {
-                        HStack(spacing: 4) {
-                            Image(systemName: "clock.fill")
-                                .font(.system(size: 10, weight: .semibold))
-                            if let due = context.state.dueAt {
-                                Text(due, style: .time)
-                                    .font(.system(size: 11, weight: .semibold))
-                            }
-                        }
-                        .foregroundColor(Color(red: 0.98, green: 0.80, blue: 0.45))
+                    if context.state.hasTodo {
+                        YibeiExpandedTrailing(state: context.state)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if context.state.hasDueTodo {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(context.state.todoText ?? "")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(.white)
-                                .lineLimit(2)
-                            if let n = context.state.dueCount, n > 1 {
-                                Text("另有 \(n - 1) 项待办已到期")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.white.opacity(0.75))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if context.state.hasTodo {
+                        YibeiExpandedBottom(state: context.state)
                     } else {
-                        Text("医背 · 学习中")
+                        Text("医背 · 暂无未完成待办")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(.white.opacity(0.86))
                     }
                 }
             } compactLeading: {
+                // 紧凑态：图标 + 感叹号/数量（数量在 compactTrailing）
                 Image("LiveIcon")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 20, height: 20)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .frame(width: 21, height: 21)
+                    .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
             } compactTrailing: {
-                if context.state.hasDueTodo {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Color(red: 0.98, green: 0.80, blue: 0.45))
-                } else {
-                    Image("LiveIcon")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 18, height: 18)
-                        .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                        .opacity(0.86)
+                if context.state.hasTodo {
+                    YibeiCompactTrailing(state: context.state)
                 }
             } minimal: {
+                // 最小态：仅图标
                 Image("LiveIcon")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -134,7 +274,7 @@ struct YibeiLiveWidget: Widget {
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .widgetURL(URL(string: "yibei://app/index.html"))
-            .keylineTint(Color(red: 0.22, green: 0.72, blue: 0.62))
+            .keylineTint(YBWidgetStyle.orange)
         }
     }
 }
