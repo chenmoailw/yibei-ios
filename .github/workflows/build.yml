@@ -82,7 +82,18 @@ jobs:
       - name: Install xcodegen
         run: |
           set -e
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen --version
+            exit 0
+          fi
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" -o /tmp/xcodegen.zip
+          rm -rf /tmp/xcodegen-dist && mkdir -p /tmp/xcodegen-dist
+          unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen-dist
+          sudo mkdir -p /usr/local/bin /usr/local/share
+          sudo cp /tmp/xcodegen-dist/bin/xcodegen /usr/local/bin/xcodegen
+          sudo cp -R /tmp/xcodegen-dist/share/xcodegen /usr/local/share/xcodegen
+          sudo chmod +x /usr/local/bin/xcodegen
+          xcodegen --version
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -131,11 +142,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.51-${{ github.run_number }}
-          name: 医背 1.51 iOS 未签名 IPA（build 204）
+          name: 医背 1.51 iOS 未签名 IPA（build 205）
           files: yibei-1.51-ios-unsigned.ipa
           body: |
             自动构建的**未签名 IPA**：WKWebView 离线外壳，内置最新移动端网页（医背 1.51），并内嵌 `YibeiLiveWidget.appex` 灵动岛实时活动扩展。
+            - build 205 热修：修复复习提醒重排时误删「5 秒后测试通知」排期的问题（5 秒测试通知与每日 30 天复习通知现在可以同时保留）。
             - 1.51 网页端 14 项优化：知识点编码隐藏改 24 枚主题自适应徽章；下级后回车继承缩进 + 行首退格整级退回；图片点击全屏放大（双指/双击/拖动）；未设题数量导航与祖先归纳夹递归角标；iOS 复习系统通知修复（30 天排期、前后台重排、每日保底、5 秒测试通知）；挖空跳过标点；备忘待办未完成角标与悬浮返回/删除；挖空/翻面保持键盘状态；静笺/青岚/极光三主题导航独立重绘；字体颜色 A 随文字颜色实时变化；抽背角标右上移；设置新增「灵动岛显示」。
             - iOS 16.2+ 灵动岛：真实 Live Activity，显示应用图标，支持系统最大化/最小化形态；需用户开启实时活动权限；仅前台可启动，活跃约 8 小时/锁屏最多约 12 小时（系统限制）。
-            - 网页端与原生壳版本号 1.51（build 204）。免费签名带 Widget Extension 存在安装兼容风险；若安装失败可回退 v1.50 版本。
+            - 网页端与原生壳版本号 1.51（build 205）。免费签名带 Widget Extension 存在安装兼容风险；若安装失败可回退 v1.50 版本。
             - 内容更新：App 启动时会从 https://chenmoailw.github.io/ 检查并拉取新版网页；如网页已更新，下次启动会自动使用线上最新根页面。
