@@ -91,7 +91,14 @@ jobs:
             xcodegen --version
             exit 0
           fi
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" -o /tmp/xcodegen.zip
+          rm -rf /tmp/xcodegen-dist && mkdir -p /tmp/xcodegen-dist
+          unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen-dist
+          sudo mkdir -p /usr/local/bin /usr/local/share
+          sudo cp /tmp/xcodegen-dist/xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+          sudo chmod +x /usr/local/bin/xcodegen
+          sudo rm -rf /usr/local/share/xcodegen
+          sudo cp -R /tmp/xcodegen-dist/xcodegen/share/xcodegen /usr/local/share/xcodegen
           xcodegen --version
 
       - name: Generate Xcode project
@@ -99,32 +106,49 @@ jobs:
 
       - name: Build unsigned app
         run: |
-          set -o pipefail
+          set +e
           xcodebuild -project Yibei.xcodeproj -scheme Yibei -configuration Release -sdk iphoneos \
             -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
-            build 2>&1 | tail -40
-          ls -la build/dd/Build/Products/Release-iphoneos/
-          test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '医背 1.53' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '__ybV151' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '__ybV152' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q 'pendingTodoItems152' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q 'dueTodoItems' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q 'yibeiLiveActivity' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleShortVersionString" => "1.53"'
-          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist | grep -q '"CFBundleVersion" => "207"'
-          test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget
-          test -s build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist
-          grep -q 'NSSupportsLiveActivities' build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist
-          plutil -p build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist | grep -q 'com.apple.widgetkit-extension'
-          grep -q '__ybV149' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '__ybV150Booted' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q 'v150-orb-morph' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '__yb149ApplyNotifyStatus' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '__ybV148Debug' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          grep -q '__m148FSRS' build/dd/Build/Products/Release-iphoneos/Yibei.app/web/index.html
-          test ! -e build/dd/Build/Products/Release-iphoneos/Yibei.app/web/legacy-1.47
+            build > /tmp/xcodebuild.log 2>&1
+          rc=$?
+          set -e
+          tail -80 /tmp/xcodebuild.log
+          if [ $rc -ne 0 ]; then
+            echo "XCODEBUILD_FAILED=$rc" >> /tmp/xcodebuild.log
+            cp /tmp/xcodebuild.log ios-build-error.log
+            git config user.name 'yibei-builder'
+            git config user.email 'builder@users.noreply.github.com'
+            git add -f ios-build-error.log
+            git commit -m "ci: 记录 1.53 iOS 构建失败日志 [skip ci]" || true
+            git push origin HEAD:main || true
+            exit $rc
+          fi
+          fail() {
+            echo "CHECK FAILED: $1"
+            cp /tmp/xcodebuild.log ios-build-error.log
+            echo "CHECK FAILED: $1" >> ios-build-error.log
+            git config user.name 'yibei-builder'
+            git config user.email 'builder@users.noreply.github.com'
+            git add -f ios-build-error.log
+            git commit -m "ci: 记录 1.53 iOS 校验失败 [skip ci]" || true
+            git push origin HEAD:main || true
+            exit 1
+          }
+          B=build/dd/Build/Products/Release-iphoneos
+          ls -la "$B/"
+          test -s "$B/Yibei.app/web/index.html" || fail 'index.html missing'
+          for kw in '医背 1.53' '__ybV151' '__ybV152' 'pendingTodoItems152' 'dueTodoItems' 'yibeiLiveActivity' '__ybV149' '__ybV150Booted' 'v150-orb-morph' '__yb149ApplyNotifyStatus' '__ybV148Debug' '__m148FSRS'; do
+            grep -q "$kw" "$B/Yibei.app/web/index.html" || fail "index missing $kw"
+          done
+          plutil -p "$B/Yibei.app/Info.plist" | grep -q '"CFBundleShortVersionString" => "1.53"' || fail 'app version != 1.53'
+          plutil -p "$B/Yibei.app/Info.plist" | grep -q '"CFBundleVersion" => "207"' || fail 'app build != 207'
+          test -s "$B/Yibei.app/PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget" || fail 'widget binary missing'
+          test -s "$B/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist" || fail 'widget Info.plist missing'
+          grep -q 'NSSupportsLiveActivities' "$B/Yibei.app/Info.plist" || fail 'NSSupportsLiveActivities missing'
+          plutil -p "$B/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist" | grep -q 'com.apple.widgetkit-extension' || fail 'widget extension point missing'
+          test ! -e "$B/Yibei.app/web/legacy-1.47" || fail 'legacy-1.47 should be removed'
+          rm -f ios-build-error.log
           echo 'bundle contains 1.53 web + live widget'
 
       - name: Package unsigned IPA
