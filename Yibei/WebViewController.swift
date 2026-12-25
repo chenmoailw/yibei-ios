@@ -622,7 +622,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     // MARK: - 1.53 头像上传：把网页 <input type=file> 接到系统相册选择器（PHPicker，无需相册权限）
+    // WKWebView 的 runOpenPanelWith 回调自 iOS 18.4 起才提供；旧系统保持网页原行为，不影响 iOS 26 真机头像上传。
 
+    @available(iOS 18.4, *)
     func webView(_ webView: WKWebView,
                  runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo,
