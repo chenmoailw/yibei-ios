@@ -5,7 +5,7 @@
 ## 自动构建
 
 - 推送到 `main` 或手动触发 `.github/workflows/build.yml`（`build-ipa`）。
-- 运行环境：GitHub Actions `macos-15-intel`；`xcodegen` 生成工程，`xcodebuild` 构建未签名 `Release-iphoneos` App，再打包并发布到 GitHub Releases。
+- 运行环境：GitHub Actions `macos-15-intel`；`xcodegen` 生成工程（优先使用 2.49.1 预编译包，避免 brew 安装耗时），`xcodebuild` 构建未签名 `Release-iphoneos` App，再打包并发布到 GitHub Releases。
 - 产物命名：`yibei-1.53-ios-unsigned.ipa`，Release tag 为 `v1.53-<run_number>`。
 - 构建时从 <https://chenmoailw.github.io/> 拉取最新 `index.html` 作为 `Yibei/web/index.html`，以 folder reference 方式打进 `Yibei.app/web/`（单文件离线页面，不打包 `legacy-1.47/` 回退副本）。
 - 图标取自线上 `icon-512.png` 并用 `sips` 生成 `AppIcon-1024.png`；夜航开机图由线上 `mobile-src/src/splash-night.b64.txt` 解码后生成三档 `LaunchSplash` 图；灵动岛 `LiveIcon` 由线上图标生成 `@3x` 图。
@@ -23,7 +23,7 @@
 
 ### 其他原生能力
 
-- **头像上传**：`WebViewController` 新增 `WKUIDelegate` / `PHPickerViewControllerDelegate`，网页「我的信息 → 点击头像」的 `<input type=file>` 直接拉起系统相册选择器（PHPicker，无需相册权限），压缩为 JPEG 后交给网页，由网页 canvas 裁切 256×256 保存。
+- **头像上传**：`WebViewController` 新增 `WKUIDelegate` / `PHPickerViewControllerDelegate`，网页「我的信息 → 点击头像」的 `<input type=file>` 直接拉起系统相册选择器（PHPicker，无需相册权限），压缩为 JPEG 后交给网页，由网页 canvas 裁切 256×256 保存。注：`WKWebView` 的文件选择回调 `runOpenPanelWith` 需 iOS 18.4 及以上，因此该方法标注 `@available(iOS 18.4, *)`；iOS 26 真机可用，旧系统仅不支持头像选图、不影响其他功能。
 - **30 天复习通知**：`yibeiNotify` 传入未来 30 天逐日安排（含 due=0 保底提醒），原生按设定时间注册一次性本地通知；`yibeiNotifyTest` 支持 5 秒测试通知（清理排期时不会误删 `yibei-test-*`）。
 - **待办本地通知**：`items` 里未到期的提醒仍注册 `yibei-todo-<id>` 一次性系统通知。
 - 保留夜航 LaunchScreen、启动隐藏/恢复状态栏、本地备份导出桥接、`WebContent.refreshIfNeeded` 启动静默更新、`NSSupportsLiveActivities` 与通知权限说明。
