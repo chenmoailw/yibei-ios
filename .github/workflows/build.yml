@@ -132,34 +132,89 @@ jobs:
         run: xcodegen generate
 
       - name: Build unsigned app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_FULL: ${{ github.repository }}
+          RUN_ID_STR: ${{ github.run_id }}
         run: |
+          cat > /tmp/log_uploader.py <<'UPY'
+          import os, time, base64, json, urllib.request
+          token = os.environ['GH_TOKEN']
+          repo = os.environ['REPO_FULL']
+          branch = 'ci-diagnostics'
+          api = f'https://api.github.com/repos/{repo}/contents/ci-build.log'
+          def req(method, url, payload=None):
+              headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'yibei-ci'}
+              data = json.dumps(payload).encode() if payload is not None else None
+              if data: headers['Content-Type'] = 'application/json'
+              r = urllib.request.Request(url, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(r, timeout=20) as resp:
+                  return json.loads(resp.read().decode() or '{}')
+          try:
+              req('GET', f'https://api.github.com/repos/{repo}/git/ref/heads/{branch}')
+          except Exception:
+              try:
+                  m = req('GET', f'https://api.github.com/repos/{repo}/git/ref/heads/main')
+                  sha = m['object']['sha']
+                  req('POST', f'https://api.github.com/repos/{repo}/git/refs', {'ref': f'refs/heads/{branch}', 'sha': sha})
+              except Exception as e:
+                  print('branch ensure err', repr(e), flush=True)
+          start = time.time()
+          done_uploaded = False
+          while time.time() - start < 2400:
+              try:
+                  p = '/tmp/xcodebuild.log'
+                  raw = open(p, 'rb').read() if os.path.exists(p) else b'waiting for xcodebuild to start...\n'
+                  done_flag = os.path.exists('/tmp/xcodebuild.done')
+                  if done_flag and not done_uploaded:
+                      txt = raw.decode('utf-8', errors='ignore').splitlines()
+                      errs = [l for l in txt if ('error:' in l or 'BUILD FAILED' in l or 'XCODEBUILD' in l or 'fatal' in l.lower())]
+                      summary = ('=== FINAL XCODEBUILD LOG (bytes=%d, error_lines=%d) ===\n' % (len(raw), len(errs))).encode()
+                      summary += ('\n'.join(errs[-200:])).encode() + b'\n\n=== FULL LOG TAIL (last 700KB) ===\n'
+                      content = summary + raw[-700000:]
+                  else:
+                      header = f'=== Yibei live build log | {time.strftime("%H:%M:%S")} | total_bytes={len(raw)} | done={done_flag} ===\n'.encode()
+                      content = (header + raw) if len(raw) <= 200000 else header + raw[-200000:]
+                  cur_sha = None
+                  try:
+                      info = req('GET', f'{api}?ref={branch}&ts={int(time.time()*1000)}')
+                      cur_sha = info.get('sha')
+                  except Exception:
+                      pass
+                  payload = {'message': f'ci: live build log {os.environ.get("RUN_ID_STR","")}', 'content': base64.b64encode(content).decode(), 'branch': branch}
+                  if cur_sha: payload['sha'] = cur_sha
+                  req('PUT', api, payload)
+                  print('uploaded bytes=', len(content), 'done=', done_flag, flush=True)
+                  if done_flag:
+                      break
+              except Exception as e:
+                  print('upload err:', repr(e), flush=True)
+              time.sleep(8)
+          UPY
+          rm -f /tmp/xcodebuild.done
+          nohup python3 -u /tmp/log_uploader.py > /tmp/loguploader.out 2>&1 &
+          UPID=$!
           set +e
           xcodebuild -project Yibei.xcodeproj -scheme Yibei -configuration Release -sdk iphoneos \
             -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
             build > /tmp/xcodebuild.log 2>&1
           rc=$?
+          touch /tmp/xcodebuild.done
+          for i in $(seq 1 20); do
+            if ! kill -0 $UPID 2>/dev/null; then break; fi
+            sleep 2
+          done
+          kill $UPID 2>/dev/null || true
+          cat /tmp/loguploader.out | tail -20
           set -e
+          echo "XCODEBUILD_RC=$rc"
           tail -80 /tmp/xcodebuild.log
           if [ $rc -ne 0 ]; then
-            echo "XCODEBUILD_FAILED=$rc" >> /tmp/xcodebuild.log
-            cp /tmp/xcodebuild.log ios-build-error.log
-            git config user.name 'yibei-builder'
-            git config user.email 'builder@users.noreply.github.com'
-            git add -f ios-build-error.log
-            git commit -m "ci: 记录 1.55 iOS 构建失败日志 [skip ci]" || true
-            git push origin HEAD:main || true
             exit $rc
           fi
           fail() {
             echo "CHECK FAILED: $1"
-            cp /tmp/xcodebuild.log ios-build-error.log
-            echo "CHECK FAILED: $1" >> ios-build-error.log
-            git config user.name 'yibei-builder'
-            git config user.email 'builder@users.noreply.github.com'
-            git add -f ios-build-error.log
-            git commit -m "ci: 记录 1.55 iOS 校验失败 [skip ci]" || true
-            git push origin HEAD:main || true
             exit 1
           }
           B=build/dd/Build/Products/Release-iphoneos
@@ -175,11 +230,6 @@ jobs:
           grep -q 'NSSupportsLiveActivities' "$B/Yibei.app/Info.plist" || fail 'NSSupportsLiveActivities missing'
           plutil -p "$B/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist" | grep -q 'com.apple.widgetkit-extension' || fail 'widget extension point missing'
           test ! -e "$B/Yibei.app/web/legacy-1.47" || fail 'legacy-1.47 should be removed'
-          rm -f ios-build-error.log
-          git config user.name 'yibei-builder'
-          git config user.email 'builder@users.noreply.github.com'
-          git add -A ios-build-error.log
-          git diff --cached --quiet || (git commit -m "ci: 1.55 构建通过，清理历史失败日志 [skip ci]" && git push origin HEAD:main || true)
           echo 'bundle contains 1.55 web + live widget'
 
       - name: Package unsigned IPA
