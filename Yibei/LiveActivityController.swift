@@ -167,7 +167,9 @@ final class LiveActivityController {
     private func refreshDisplay(reply: (([String: Any]) -> Void)?) {
         scheduleWindowTimer()
         guard storedEnabled else {
-            endAll(message: "已关闭灵动岛显示", reply: reply)
+            if #available(iOS 16.2, *) {
+                endAll(message: "已关闭灵动岛显示", reply: reply)
+            }
             return
         }
         guard #available(iOS 16.2, *) else {
