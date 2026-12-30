@@ -1,0 +1,1 @@
+Rebuild IPA with latest GitHub Pages index.html (web commit eb33c46: editor/review scroll lock, review prev/next buttons in place, day-night orb color swap). Version stays 1.55 (209), runs-on stays macos-15.
