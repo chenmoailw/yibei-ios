@@ -1,4 +1,7 @@
-=== Yibei live build log | 10:35:38 | total_bytes=120570 | done=False ===
+=== FINAL XCODEBUILD LOG (bytes=123866, error_lines=0) ===
+
+
+=== FULL LOG TAIL (last 700KB) ===
 Command line invocation:
     /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild -project Yibei.xcodeproj -scheme Yibei -configuration Release -sdk iphoneos -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= build
 
@@ -968,3 +971,31 @@ Ignoring --strip-bitcode because --sign was not passed
 ValidateEmbeddedBinary /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex (in target 'Yibei' from project 'Yibei')
     cd /Users/runner/work/yibei-ios/yibei-ios
     /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns/YibeiLiveWidget.appex -info-plist-path /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist
+
+GenerateDSYMFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app.dSYM /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/Yibei (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/Yibei -o /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app.dSYM
+
+AppIntentsSSUTraining (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/Info.plist --temp-dir-path /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/ssu --bundle-id com.chenmoai.yibei --product-path /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app --extracted-metadata-path /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/Metadata.appintents --metadata-file-list /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei.DependencyMetadataFileList --archive-ssu-assets
+2026-12-30 10:35:37.405 appintentsnltrainingprocessor[4418:15929] Parsing options for appintentsnltrainingprocessor
+2026-12-30 10:35:37.405 appintentsnltrainingprocessor[4418:15929] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app
+
+Validate /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    builtin-validationUtility /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /usr/bin/touch -c /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app
+
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'YibeiLiveWidget' from project 'Yibei')
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'Yibei' from project 'Yibei')
+note: Run script build phase 'Hotfix: keep yibei-test notifications' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'Yibei' from project 'Yibei')
+** BUILD SUCCEEDED **
+
