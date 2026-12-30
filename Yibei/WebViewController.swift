@@ -2,7 +2,6 @@
 import UIKit
 import WebKit
 import UserNotifications
-import PhotosUI
 
 /// 弱引用代理，避免 userContentController 强引用 WebViewController 形成循环引用
 final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
@@ -13,10 +12,15 @@ final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, PHPickerViewControllerDelegate, UNUserNotificationCenterDelegate {
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
 
     private var webView: WKWebView!
     private var saveHandler: WeakScriptMessageHandler?
+    private let storageBridge154 = StorageBridge154()
+    private let backupBridge154 = BackupBridge154()
+    private var cameraBridge154: CameraBridge154?
+    private var audioBridge154: AudioBridge154?
+    private var speechBridge154: SpeechBridge154?
     private var splashHidesStatusBar = true
     private var splashFallbackWorkItem: DispatchWorkItem?
     private var notifyEnabled = true
@@ -25,8 +29,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var notifyTotal = 0
     private var notifySchedule: [[String: Any]] = []
     private var todoItems: [[String: Any]] = []
-    /// 1.53：网页 <input type="file">（我的信息 → 上传头像）的系统相册选择回调
-    private var filePickerCompletion: (([URL]?) -> Void)?
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
     override var prefersStatusBarHidden: Bool { splashHidesStatusBar }
@@ -92,12 +94,29 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.userContentController.add(handler, name: "yibeiOpenSettings")
         config.userContentController.add(handler, name: "yibeiSplash")
 
+        // 1.54：原生文件存储（含 WithReply 存储桥与备份桥）、原生拍照、录音与语音识别
+        config.userContentController.addScriptMessageHandlerWithReply(storageBridge154, contentWorld: .page, name: "yibeiStorage")
+        config.userContentController.add(backupBridge154, name: "yibeiDataBackup")
+        let camBridge = CameraBridge154(presenter: self)
+        let audBridge = AudioBridge154()
+        let spBridge = SpeechBridge154()
+        cameraBridge154 = camBridge
+        audioBridge154 = audBridge
+        speechBridge154 = spBridge
+        config.userContentController.add(camBridge, name: "yibeiCamera")
+        config.userContentController.add(audBridge, name: "yibeiAudio")
+        config.userContentController.add(spBridge, name: "yibeiSpeech")
+        backupBridge154.snapshotWebKitDataAfterVersionChangeIfNeeded()
+
         // 1.49：系统本地通知——权限在设置开启/用户点「允许通知」时申请；
         // 网页把未来 30 天逐日安排（含 due=0 保底提醒）{schedule:[{date,due}]} 发来后按每日时间一次性排期。
         let center = UNUserNotificationCenter.current()
         center.delegate = self
 
         webView = WKWebView(frame: .zero, configuration: config)
+        camBridge.webView = webView
+        audBridge.webView = webView
+        spBridge.webView = webView
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.isOpaque = false
@@ -127,10 +146,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         applyNotificationConfig(requestAuthIfNeeded: false)
         LiveActivityController.shared.restoreIfNeeded()
 
-        // 启动后静默检查线上新版网页：PWA 更新了，这里下一次启动自动生效，不用重新安装 App
-        WebContent.refreshIfNeeded { [weak self] changed in
-            guard changed, let self = self else { return }
-            self.loadLocal()
+        // 启动后静默检查线上新版网页并写入本地缓存：不在用户使用中打断重载，下一次冷启动自动生效
+        WebContent.refreshIfNeeded { changed in
+            if changed { print("[医背] 新版网页已缓存，下次启动生效") }
         }
 
         NotificationCenter.default.addObserver(self, selector: #selector(appDidEnterBackground),
@@ -155,6 +173,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiTodoNotify")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiOpenSettings")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSplash")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiStorage")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiDataBackup")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiCamera")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiAudio")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSpeech")
     }
 
     private func loadLocal() {
@@ -443,7 +466,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     @objc private func appWillEnterForeground() {
-        webView?.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue());",
+        webView?.evaluateJavaScript("window.__ybV149 && window.__ybV149.sendNotify ? window.__ybV149.sendNotify() : (window.__yb140 && window.__yb140.notifyDue && window.__yb140.notifyDue()); try { window.__v154SyncLive154 && window.__v154SyncLive154(); } catch (e) {} try { window.__ybStorage154 && window.__ybStorage154.flushNow && window.__ybStorage154.flushNow(); } catch (e) {}",
                                     completionHandler: nil)
         syncTodoStateToNative()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
@@ -621,52 +644,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
-    // MARK: - 1.53 头像上传：把网页 <input type=file> 接到系统相册选择器（PHPicker，无需相册权限）
-    // WKWebView 的 runOpenPanelWith 回调自 iOS 18.4 起才提供；旧系统保持网页原行为，不影响 iOS 26 真机头像上传。
-
-    @available(iOS 18.4, *)
+    // 1.54：移除 runOpenPanelWith PHPicker 强制拦截，交回 WKWebView 原生文件选择面板：
+    // <input type="file" accept="image/*" capture="environment"> 正常弹系统相机拍照；相册选图与 .json 备份导入也走原生面板。
+    // 同时声明网页内 getUserMedia 音视频权限（仅限本 App yibei://app 域），供网页降级录音/听写使用。
     func webView(_ webView: WKWebView,
-                 runOpenPanelWith parameters: WKOpenPanelParameters,
+                 requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                  initiatedByFrame frame: WKFrameInfo,
-                 completionHandler: @escaping ([URL]?) -> Void) {
-        guard filePickerCompletion == nil else {
-            completionHandler(nil)
-            return
-        }
-        var config = PHPickerConfiguration()
-        config.filter = .images
-        config.selectionLimit = 1
-        let picker = PHPickerViewController(configuration: config)
-        picker.delegate = self
-        filePickerCompletion = completionHandler
-        DispatchQueue.main.async { [weak self] in
-            self?.present(picker, animated: true, completion: nil)
-        }
-    }
-
-    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true, completion: nil)
-        let completion = filePickerCompletion
-        filePickerCompletion = nil
-        guard let provider = results.first?.itemProvider,
-              provider.canLoadObject(ofClass: UIImage.self) else {
-            completion?([])
-            return
-        }
-        provider.loadObject(ofClass: UIImage.self) { image, _ in
-            guard let image = image as? UIImage,
-                  let data = image.jpegData(compressionQuality: 0.88) else {
-                DispatchQueue.main.async { completion?([]) }
-                return
-            }
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("yibei-avatar-\(UUID().uuidString).jpg")
-            do {
-                try data.write(to: url, options: .atomic)
-                DispatchQueue.main.async { completion?([url]) }
-            } catch {
-                DispatchQueue.main.async { completion?([]) }
-            }
+                 type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        if origin.protocol == "yibei" && origin.host == "app" {
+            decisionHandler(.grant)
+        } else {
+            decisionHandler(.deny)
         }
     }
 

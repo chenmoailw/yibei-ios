@@ -40,6 +40,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>用于在编辑知识点时直接拍照并插入图片，不会在未操作时访问相机。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于备忘录语音输入听写、语音录音笔记和语音转文字，仅在你点击录音或语音输入按钮时采集声音。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>用于将备忘录语音输入和语音条内容识别成文字，识别结果仅写入你的备忘录。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于从相册选择图片插入知识点，仅读取你主动选择的照片。</string>
 	<key>NSSupportsLiveActivities</key>

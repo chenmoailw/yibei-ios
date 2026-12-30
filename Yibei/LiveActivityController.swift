@@ -5,10 +5,10 @@ import UIKit
 import ActivityKit
 #endif
 
-/// 医背 1.53 · 灵动岛 Live Activity 控制器
-/// - 只显示「未完成且设了提醒」的待办：按到期时间升序，已到期自然排最前；最早一条做待办卡片，其余计入底部橙条。
-/// - 全部完成 / 删除 / 清除提醒 / 关闭开关：立即结束实时活动，灵动岛同步关闭。
-/// - 没有这类待办时不启动、不显示空闲图标、不发系统通知。
+/// 医背 1.54 · 灵动岛 Live Activity 控制器（T-5 显示规则）
+/// - 只显示「已进入到期前 5 分钟窗口（含已到期）且仍未完成」的提醒待办，多条命中取最早到期一条，其余计入底部橙条。
+/// - 全部完成 / 删除 / 清除提醒 / 关闭开关，或当前没有任何待办处于 T-5 窗口内：立即关闭灵动岛，不显示空闲图标。
+/// - 对尚未进入 T-5 窗口的待办挂一个到点 Timer（前台 / 后台未被挂起时生效），进入窗口自动弹出，无需 APNs 推送权限。
 final class LiveActivityController {
     static let shared = LiveActivityController()
     static let enabledKey = "yibei.live.enabled"
@@ -20,13 +20,14 @@ final class LiveActivityController {
         let at: Date
     }
 
-    /// 网页最近一次同步过来的「未完成且设了提醒」的待办（按到期时间升序）
+    /// 网页最近一次同步过来的全部「未完成且设了提醒」的待办（按到期时间升序）
     private var pendingTodos: [PendingTodo] = []
-    /// 本次运行内是否同步到过至少一条待办（用于区分“本来就没有”与“刚刚全部完成”）
+    /// 本次运行内是否同步到过至少一条待办
     private var hadPendingSinceLaunch = false
     /// 串行化实时活动更新，避免并发 request/update 造成重复活动
     private var isReconciling = false
     private var needsReconcile = false
+    private var windowTimer: Timer?
 
     /// 状态回传网页（设置页灵动岛卡片实时刷新）
     var onStateChange: (([String: Any]) -> Void)?
@@ -39,10 +40,14 @@ final class LiveActivityController {
         UserDefaults.standard.bool(forKey: Self.enabledKey)
     }
 
-    // MARK: - 持久化待办（冷启动时网页尚未同步前，恢复已有实时活动并避免误关）
+    // MARK: - 持久化待办与 T-5 窗口计算
 
     private static func loadStoredTodos() -> [PendingTodo] {
         guard let raw = UserDefaults.standard.array(forKey: pendingKey) as? [[String: Any]] else { return [] }
+        return parseTodos(raw)
+    }
+
+    private static func parseTodos(_ raw: [[String: Any]]) -> [PendingTodo] {
         var list: [PendingTodo] = []
         for item in raw {
             guard let id = item["id"] as? String, !id.isEmpty else { continue }
@@ -53,8 +58,11 @@ final class LiveActivityController {
                                     text: clean.isEmpty ? "待办事项" : clean,
                                     at: Date(timeIntervalSince1970: atMs / 1000.0)))
         }
-        list.sort { $0.at < $1.at || ($0.at == $1.at && $0.id < $1.id) }
-        return list
+        return sortTodos(list)
+    }
+
+    private static func sortTodos(_ list: [PendingTodo]) -> [PendingTodo] {
+        list.sorted { $0.at < $1.at || ($0.at == $1.at && $0.id < $1.id) }
     }
 
     private func persistTodos() {
@@ -68,18 +76,9 @@ final class LiveActivityController {
         UserDefaults.standard.set(raw, forKey: Self.pendingKey)
     }
 
-    private func parseTodoList(_ raw: [[String: Any]]) -> [PendingTodo] {
-        var out: [PendingTodo] = []
-        for item in raw {
-            guard let id = item["id"] as? String, !id.isEmpty else { continue }
-            let atMs = (item["at"] as? NSNumber)?.doubleValue ?? 0
-            guard atMs > 0 else { continue }
-            let clean = ((item["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            out.append(PendingTodo(id: id,
-                                   text: clean.isEmpty ? "待办事项" : clean,
-                                   at: Date(timeIntervalSince1970: atMs / 1000.0)))
-        }
-        return out
+    /// 当前应显示在灵动岛上的待办：已进入「到期前 5 分钟 ~ 已到期未完成」区间
+    private func visibleWindowTodos(now: Date = Date()) -> [PendingTodo] {
+        pendingTodos.filter { $0.at.timeIntervalSince(now) <= 300.5 }
     }
 
     // MARK: - 状态载荷
@@ -129,19 +128,62 @@ final class LiveActivityController {
          "message": "灵动岛实时活动需要 iOS 16.2 及以上系统"]
     }
 
-    private func noPendingPayload(enabled: Bool) -> [String: Any] {
-        ["supported": true,
-         "enabled": enabled,
-         "active": false,
-         "error": false,
-         "message": storedEnabled
-            ? "当前没有未完成且设了提醒的待办，灵动岛不会弹出"
-            : "已关闭灵动岛显示"]
+    private func noPendingMessage() -> String {
+        storedEnabled
+            ? "已开启：仅当待办距到期不足 5 分钟或已到期时，灵动岛才会显示"
+            : "已关闭灵动岛显示"
     }
 
-    // MARK: - 网页桥接入口
+    // MARK: - T-5 窗口边界定时器（前台准点弹出，不依赖推送权限）
 
-    /// 网页开关调用：enabled=true 时仅在存在「未完成且设了提醒」的待办时启动/更新；enabled=false 立即关闭
+    private func scheduleWindowTimer() {
+        if Thread.isMainThread {
+            scheduleWindowTimerOnMain()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.scheduleWindowTimerOnMain() }
+        }
+    }
+
+    private func scheduleWindowTimerOnMain() {
+        windowTimer?.invalidate()
+        windowTimer = nil
+        guard storedEnabled else { return }
+        let now = Date()
+        // 下一个尚未进入 T-5 窗口的待办，距离进入窗口（at - 300s）的秒数
+        let intervals = pendingTodos.compactMap { todo -> TimeInterval? in
+            let wait = todo.at.timeIntervalSince(now) - 300.0
+            return wait > 0.5 ? wait : nil
+        }
+        guard let nextWait = intervals.min() else { return }
+        let timer = Timer(timeInterval: max(1.0, nextWait), repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.windowTimer = nil
+            self.refreshDisplay(reply: nil)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        windowTimer = timer
+    }
+
+    private func refreshDisplay(reply: (([String: Any]) -> Void)?) {
+        scheduleWindowTimer()
+        guard storedEnabled else {
+            endAll(message: "已关闭灵动岛显示", reply: reply)
+            return
+        }
+        guard #available(iOS 16.2, *) else {
+            emitAndReply(unsupportedPayload(enabled: true), reply: reply)
+            return
+        }
+        let visible = visibleWindowTodos()
+        if let primary = visible.first {
+            reconcile(primary: primary, count: visible.count, reply: reply)
+        } else {
+            endAll(message: noPendingMessage(), reply: reply)
+        }
+    }
+
+    // MARK: - 网页桥接入口（签名保持与既有 WebViewController 调用一致）
+
     func handle(enabled: Bool, reply: @escaping ([String: Any]) -> Void) {
         UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
         guard #available(iOS 16.2, *) else {
@@ -149,20 +191,16 @@ final class LiveActivityController {
             return
         }
         if enabled {
-            if let primary = pendingTodos.first {
-                reconcile(primary: primary, count: pendingTodos.count, reply: reply)
-            } else {
-                // 开启时没有待办：不启动、不显示空闲图标；并清掉可能残留的旧活动
-                endAll(message: "当前没有未完成且设了提醒的待办，灵动岛不会弹出", reply: reply)
-            }
+            refreshDisplay(reply: reply)
         } else {
+            scheduleWindowTimer()
             endAll(message: "已关闭灵动岛显示", reply: reply)
         }
     }
 
-    /// App 进入前台 / 网页加载完成后调用：有待办则确保实时活动是最新状态；无待办则不弹出并关闭残留活动
     func syncIfStored(reply: @escaping ([String: Any]) -> Void) {
         guard storedEnabled else {
+            scheduleWindowTimer()
             reply(noPendingPayload(enabled: false))
             return
         }
@@ -170,47 +208,54 @@ final class LiveActivityController {
             reply(unsupportedPayload(enabled: true))
             return
         }
-        if let primary = pendingTodos.first {
-            reconcile(primary: primary, count: pendingTodos.count, reply: reply)
-        } else {
-            endAll(message: "当前没有未完成且设了提醒的待办，灵动岛不会弹出", reply: reply)
-        }
+        refreshDisplay(reply: reply)
     }
 
-    /// App 冷启动恢复：只用本地缓存的待办恢复已有实时活动；缓存为空时不启动（等网页同步后再判断）
+    private func noPendingPayload(enabled: Bool) -> [String: Any] {
+        ["supported": true,
+         "enabled": enabled,
+         "active": false,
+         "error": false,
+         "message": noPendingMessage()]
+    }
+
     func restoreIfNeeded() {
         guard storedEnabled else { return }
         guard #available(iOS 16.2, *) else { return }
-        guard let primary = pendingTodos.first else { return }
-        reconcile(primary: primary, count: pendingTodos.count, reply: nil)
+        refreshDisplay(reply: nil)
     }
 
     /// 网页同步待办状态（yibeiTodoNotify）：
-    /// items = 尚未到期的提醒，due = 已到期仍未完成的提醒；
-    /// 1.53 灵动岛统一取二者并集 = 全部「未完成且设了提醒」的待办，按到期时间升序（已到期优先）。
+    /// 合并 items（未到期提醒）与 due（已到期未完成提醒）= 全部未完成提醒，再按 T-5 窗口过滤决定显示与否。
     func syncTodos(items: [[String: Any]], due: [[String: Any]]) {
-        let merged = parseTodoList(items) + parseTodoList(due)
+        let merged = Self.parseTodos(items) + Self.parseTodos(due)
         var byId: [String: PendingTodo] = [:]
         for todo in merged { byId[todo.id] = todo }
-        let sorted = byId.values.sorted { $0.at < $1.at || ($0.at == $1.at && $0.id < $1.id) }
+        let sorted = Self.sortTodos(Array(byId.values))
         let hadBefore = !pendingTodos.isEmpty
         pendingTodos = sorted
         persistTodos()
         if !sorted.isEmpty { hadPendingSinceLaunch = true }
 
-        guard storedEnabled else { return }
+        guard storedEnabled else {
+            scheduleWindowTimer()
+            return
+        }
         guard #available(iOS 16.2, *) else { return }
 
-        if let primary = sorted.first {
-            reconcile(primary: primary, count: sorted.count, reply: nil)
+        let visible = visibleWindowTodos()
+        if !visible.isEmpty {
+            reconcile(primary: visible[0], count: visible.count, reply: nil)
+            scheduleWindowTimer()
             return
         }
 
-        // 没有未完成且设提醒的待办：不显示空闲图标；若此前在显示则立即关闭
-        let wasShowing = hadBefore || hadPendingSinceLaunch
-        hadPendingSinceLaunch = false
-        let message = wasShowing ? "未完成待办已全部完成，灵动岛已自动关闭" : "当前没有未完成且设了提醒的待办，灵动岛不会弹出"
+        // 当前没有任何待办进入 T-5 窗口：关闭灵动岛并挂上下一次进入窗口的定时器
+        let message = (hadBefore || hadPendingSinceLaunch)
+            ? "当前没有处于到点前 5 分钟内的待办，灵动岛暂不显示"
+            : noPendingMessage()
         endAll(message: message, reply: nil)
+        scheduleWindowTimer()
     }
 
     // MARK: - ActivityKit
@@ -237,7 +282,6 @@ final class LiveActivityController {
         if isReconciling {
             needsReconcile = true
             if let reply = reply {
-                // 当前正在更新：稍后按最新待办重新同步一次，再把真实结果回传网页
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                     self?.syncIfStored(reply: reply)
                 }
@@ -255,7 +299,7 @@ final class LiveActivityController {
             dueCount: n,
             overdue: primary.at <= Date()
         )
-        let message = "灵动岛正在显示未完成待办：" + primary.text + (n > 1 ? "（共 \(n) 项未完成）" : "")
+        let message = "灵动岛正在显示临近/到期待办：" + primary.text + (n > 1 ? "（窗口内共 \(n) 项）" : "")
         let existing = Activity<YibeiLiveAttributes>.activities
 
         Task { [weak self] in
@@ -289,20 +333,22 @@ final class LiveActivityController {
                 }
             }
 
-            // 期间开关被关闭或待办已变化：以最新状态为准，不把旧卡片回传给网页
+            // 期间开关被关闭或 T-5 窗口内待办已变化：以最新窗口状态为准
             if !self.storedEnabled {
                 self.finishReconcile()
                 self.endAll(message: "已关闭灵动岛显示", reply: reply)
                 return
             }
-            if self.pendingTodos.first?.id != primary.id || self.pendingTodos.count != n {
-                let latest = self.pendingTodos.first
-                let latestCount = self.pendingTodos.count
+            let visNow = self.visibleWindowTodos()
+            if visNow.first?.id != primary.id || visNow.count != n {
+                let latest = visNow.first
+                let latestCount = visNow.count
                 self.finishReconcile()
+                self.scheduleWindowTimer()
                 if let latest = latest {
                     self.reconcile(primary: latest, count: latestCount, reply: reply)
                 } else {
-                    self.endAll(message: "当前没有未完成且设了提醒的待办，灵动岛不会弹出", reply: reply)
+                    self.endAll(message: self.noPendingMessage(), reply: reply)
                 }
                 return
             }
@@ -321,10 +367,11 @@ final class LiveActivityController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
             guard let self = self, self.storedEnabled else { return }
             if #available(iOS 16.2, *) {
-                if let latest = self.pendingTodos.first {
-                    self.reconcile(primary: latest, count: self.pendingTodos.count, reply: nil)
+                let vis = self.visibleWindowTodos()
+                if let latest = vis.first {
+                    self.reconcile(primary: latest, count: vis.count, reply: nil)
                 } else {
-                    self.endAll(message: "当前没有未完成且设了提醒的待办，灵动岛不会弹出", reply: nil)
+                    self.endAll(message: self.noPendingMessage(), reply: nil)
                 }
             }
         }
