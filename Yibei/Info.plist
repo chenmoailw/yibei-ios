@@ -46,6 +46,8 @@
 	<string>用于将备忘录语音输入和语音条内容识别成文字，识别结果仅写入你的备忘录。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于从相册选择图片插入知识点，仅读取你主动选择的照片。</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 </dict>
