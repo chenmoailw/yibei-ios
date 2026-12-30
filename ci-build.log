@@ -1,4 +1,4 @@
-=== Yibei live build log | 10:33:43 | total_bytes=2235 | done=False ===
+=== Yibei live build log | 10:33:52 | total_bytes=22525 | done=False ===
 Command line invocation:
     /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild -project Yibei.xcodeproj -scheme Yibei -configuration Release -sdk iphoneos -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= build
 
@@ -44,3 +44,172 @@ ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/ibto
 ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -x c -c /dev/null
 
 ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: acd2e2b73beee78aeb3b802f8a10c37b
+Build description path: /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/XCBuildData/acd2e2b73beee78aeb3b802f8a10c37b.xcbuilddata
+CreateBuildDirectory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products
+    cd /Users/runner/work/yibei-ios/yibei-ios/Yibei.xcodeproj
+    builtin-create-build-directory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products
+
+CreateBuildDirectory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex
+    cd /Users/runner/work/yibei-ios/yibei-ios/Yibei.xcodeproj
+    builtin-create-build-directory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex
+
+ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk /Users/runner/work/yibei-ios/yibei-ios/build/dd/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
+    cd /Users/runner/work/yibei-ios/yibei-ios/Yibei.xcodeproj
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -o /Users/runner/work/yibei-ios/yibei-ios/build/dd/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei-fae3cb16a40da125a54c603f5ee27274-VFS-iphoneos/all-product-headers.yaml
+    cd /Users/runner/work/yibei-ios/yibei-ios/Yibei.xcodeproj
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei-fae3cb16a40da125a54c603f5ee27274-VFS-iphoneos/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos
+    cd /Users/runner/work/yibei-ios/yibei-ios/Yibei.xcodeproj
+    builtin-create-build-directory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos
+
+CreateBuildDirectory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+    cd /Users/runner/work/yibei-ios/yibei-ios/Yibei.xcodeproj
+    builtin-create-build-directory /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget.hmap (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget.DependencyStaticMetadataFileList (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget.DependencyMetadataFileList (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-project-headers.hmap (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-own-target-headers.hmap (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-generated-files.hmap (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-all-target-headers.hmap (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-all-non-framework-target-headers.hmap (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/YibeiLiveWidget-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget_const_extract_protocols.json (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget.SwiftFileList (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget.SwiftConstValuesFileList (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget.LinkFileList (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget-OutputFileMap.json (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/Objects-normal/arm64/YibeiLiveWidget-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei.hmap (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei.DependencyStaticMetadataFileList (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei.DependencyMetadataFileList (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-project-headers.hmap (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-own-target-headers.hmap (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-generated-files.hmap (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-all-target-headers.hmap (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-all-non-framework-target-headers.hmap (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Yibei-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Script-A5074C5F3281670313BF0189.sh (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Script-A5074C5F3281670313BF0189.sh
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei_const_extract_protocols.json (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei.SwiftFileList (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei.SwiftConstValuesFileList (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei.LinkFileList (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei-OutputFileMap.json (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    write-file /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/Yibei.build/Objects-normal/arm64/Yibei-OutputFileMap.json
+
+MkDir /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/YibeiLiveWidget.appex (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /bin/mkdir -p /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/YibeiLiveWidget.appex
+
+MkDir /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /bin/mkdir -p /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app/PlugIns
+
+MkDir /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app (in target 'Yibei' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /bin/mkdir -p /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/Yibei.app
+
+MkDir /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_output/unthinned (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /bin/mkdir -p /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_output/thinned (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /bin/mkdir -p /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/yibei-ios/yibei-ios/YibeiLiveWidget/Assets.xcassets (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/yibei-ios/yibei-ios/YibeiLiveWidget/Assets.xcassets --compile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/YibeiLiveWidget.appex --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_generated_info.plist --compress-pngs --enable-on-demand-resources NO --standalone-icon-behavior all --development-region en --target-device iphone --minimum-deployment-target 16.2 --platform iphoneos --bundle-identifier com.chenmoai.yibei.LiveWidget --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CompileAssetCatalogVariant thinned /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Products/Release-iphoneos/YibeiLiveWidget.appex /Users/runner/work/yibei-ios/yibei-ios/YibeiLiveWidget/Assets.xcassets (in target 'YibeiLiveWidget' from project 'Yibei')
+    cd /Users/runner/work/yibei-ios/yibei-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/yibei-ios/yibei-ios/YibeiLiveWidget/Assets.xcassets --compile /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/yibei-ios/yibei-ios/build/dd/Build/Intermediates.noindex/Yibei.build/Release-iphoneos/YibeiLiveWidget.build/assetcatalog_generated_info.plist_thinned --compress-pngs --enable-on-demand-resources NO --standalone-icon-behavior all --development-region en --target-device iphone --minimum-deployment-target 16.2 --platform iphoneos
