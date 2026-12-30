@@ -49,6 +49,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         // 注入：把网页的“导出备份”（showSaveFilePicker + Blob）桥接到原生分享/“存储到文件”
         let bridgeJS = """
         (function(){
+          window.__ybNativeShell = { ver: "1.55", build: 209, bridges: ["yibeiSave","yibeiStorage","yibeiDataBackup","yibeiNotify","yibeiNotifyTest","yibeiLiveActivity","yibeiTodoNotify","yibeiOpenSettings","yibeiCamera","yibeiAudio","yibeiSpeech"] };
           if (!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.yibeiSave)) return;
           window.showSaveFilePicker = function(options){
             options = options || {};
@@ -160,6 +161,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let fallback = DispatchWorkItem { [weak self] in self?.handleSplashVisible(false) }
         splashFallbackWorkItem = fallback
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0, execute: fallback)
+    }
+
+    // 1.55：WebContent 进程异常终止或被系统回收时自动恢复重载，避免白屏假死
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        print("[医背] WebContent 进程终止，自动重载恢复")
+        loadLocal()
     }
 
     deinit {
