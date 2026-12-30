@@ -11,7 +11,7 @@ private enum YBNativeEventEmitter {
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
               let json = String(data: data, encoding: .utf8) else { return }
         let js = "\(functionName)(\(json));"
-        let block = {
+        let block: () -> Void = {
             webView?.evaluateJavaScript(js, completionHandler: nil)
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }

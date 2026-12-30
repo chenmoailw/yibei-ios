@@ -95,7 +95,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.userContentController.add(handler, name: "yibeiSplash")
 
         // 1.54：原生文件存储（含 WithReply 存储桥与备份桥）、原生拍照、录音与语音识别
-        config.userContentController.addScriptMessageHandlerWithReply(storageBridge154, contentWorld: .page, name: "yibeiStorage")
+        config.userContentController.addScriptMessageHandler(storageBridge154, contentWorld: .page, name: "yibeiStorage")
         config.userContentController.add(backupBridge154, name: "yibeiDataBackup")
         let camBridge = CameraBridge154(presenter: self)
         let audBridge = AudioBridge154()
@@ -173,7 +173,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiTodoNotify")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiOpenSettings")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiSplash")
-        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiStorage")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiStorage", contentWorld: .page)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiDataBackup")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiCamera")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "yibeiAudio")

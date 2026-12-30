@@ -97,7 +97,8 @@ final class StorageBridge154: NSObject, WKScriptMessageHandlerWithReply {
                 if let meta = meta { data["meta"] = meta }
                 if let memo = memo { data["memo"] = memo }
                 let hasAny = meta != nil || !units.isEmpty || !folders.isEmpty || !history.isEmpty || !trash.isEmpty || memo != nil
-                self.replyMain(replyHandler, ["ok": true, "hasAny": hasAny, "data": hasAny ? data : NSNull()])
+                let dataValue: Any = hasAny ? data : NSNull()
+                self.replyMain(replyHandler, ["ok": true, "hasAny": hasAny, "data": dataValue])
             }
 
         case "commit":
