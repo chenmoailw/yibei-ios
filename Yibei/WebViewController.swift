@@ -49,7 +49,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         // 注入：把网页的“导出备份”（showSaveFilePicker + Blob）桥接到原生分享/“存储到文件”
         let bridgeJS = """
         (function(){
-          window.__ybNativeShell = { ver: "1.55", build: 209, bridges: ["yibeiSave","yibeiStorage","yibeiDataBackup","yibeiNotify","yibeiNotifyTest","yibeiLiveActivity","yibeiTodoNotify","yibeiOpenSettings","yibeiCamera","yibeiAudio","yibeiSpeech"] };
+          window.__ybNativeShell = { ver: "1.57", build: 211, bridges: ["yibeiSave","yibeiStorage","yibeiDataBackup","yibeiNotify","yibeiNotifyTest","yibeiLiveActivity","yibeiTodoNotify","yibeiOpenSettings","yibeiCamera","yibeiAudio","yibeiSpeech"] };
           if (!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.yibeiSave)) return;
           window.showSaveFilePicker = function(options){
             options = options || {};
