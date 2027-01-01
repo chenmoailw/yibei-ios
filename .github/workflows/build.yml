@@ -55,23 +55,84 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Fetch web assets (1.57 PWA)
+      - name: 医背 1.58 壳版本与灵动岛到点刷新补丁（幂等写回仓库）
+        run: |
+          python3 - <<'PY158IOS'
+          from pathlib import Path
+          changed = False
+
+          def apply_patch(path, old, new, label):
+              global changed
+              p = Path(path)
+              s = p.read_text(encoding='utf-8')
+              if new in s:
+                  print('already patched:', label)
+                  return
+              assert old in s, 'pattern missing for ' + label
+              p.write_text(s.replace(old, new, 1), encoding='utf-8')
+              changed = True
+              print('patched:', label)
+
+          apply_patch(
+              'Yibei/WebViewController.swift',
+              'window.__ybNativeShell = { ver: "1.57", build: 211, bridges:',
+              'window.__ybNativeShell = { ver: "1.58", build: 212, bridges:',
+              'WebViewController shell ver/build 1.58/212'
+          )
+
+          old_sched = ("""        let intervals = pendingTodos.compactMap { todo -> TimeInterval? in
+                      let wait = todo.at.timeIntervalSince(now) - 300.0
+                      return wait > 0.5 ? wait : nil
+                  }
+                  guard let nextWait = intervals.min() else { return }
+                  let timer = Timer(timeInterval: max(1.0, nextWait), repeats: false) { [weak self] _ in""")
+
+          new_sched = ("""        var intervals: [TimeInterval] = []
+                  for todo in pendingTodos {
+                      let remain = todo.at.timeIntervalSince(now)
+                      let entryWait = remain - 300.0
+                      if entryWait > 0.5 { intervals.append(entryWait) }
+                      if remain > 0.05 { intervals.append(remain + 0.15) }
+                  }
+                  guard let nextWait = intervals.min() else { return }
+                  let timer = Timer(timeInterval: max(0.5, nextWait), repeats: false) { [weak self] _ in""")
+
+          apply_patch('Yibei/LiveActivityController.swift', old_sched, new_sched, 'LiveActivityController due-time exact refresh timer')
+
+          check_w = Path('Yibei/WebViewController.swift').read_text(encoding='utf-8')
+          assert 'ver: "1.58", build: 212' in check_w
+          assert '$0.hasPrefix("yibei-review-") || $0 == "yibei-due" || $0 == "yibei-review-daily"' in check_w
+          check_l = Path('Yibei/LiveActivityController.swift').read_text(encoding='utf-8')
+          assert 'remain + 0.15' in check_l
+          PY158IOS
+          if ! git diff --quiet -- Yibei/WebViewController.swift Yibei/LiveActivityController.swift; then
+            git config user.name 'yibei-builder'
+            git config user.email 'builder@users.noreply.github.com'
+            git add Yibei/WebViewController.swift Yibei/LiveActivityController.swift
+            git commit -m "feat(ios): 1.58 壳版本与灵动岛到点刷新 [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Fetch web assets (1.58 PWA)
         run: |
           trap 'echo "FAILED_AT_LINE=$LINENO" > ios-step-error.log; git config user.name yibei-builder; git config user.email builder@users.noreply.github.com; git add -f ios-step-error.log; git commit -m "ci: 1.55 前置步骤失败行号回写 [skip ci]" || true; git push origin HEAD:main || true' ERR
           set -e
           mkdir -p Yibei/web Yibei/Assets.xcassets/AppIcon.appiconset
           cb=$(date +%s)
-          for attempt in $(seq 1 24); do
+          for attempt in $(seq 1 40); do
             curl -fsSL --max-time 60 "https://chenmoailw.github.io/index.html?cb=$cb-$attempt" -o Yibei/web/index.html || true
-            if [ -s Yibei/web/index.html ] && grep -q '医背 1.57' Yibei/web/index.html; then
-              echo "Pages 1.57 online on attempt $attempt"
+            if [ -s Yibei/web/index.html ] && grep -q '医背 1.58' Yibei/web/index.html && grep -q '__ybV158' Yibei/web/index.html; then
+              echo "Pages 1.58 online on attempt $attempt"
               break
             fi
-            echo "Waiting for Pages 1.57... retry attempt $attempt"
+            echo "Waiting for Pages 1.58... retry attempt $attempt"
             sleep 15
           done
           wc -c Yibei/web/index.html
-          grep -q '医背 1.57' Yibei/web/index.html
+          grep -q '医背 1.58' Yibei/web/index.html
+          grep -q '__ybV158' Yibei/web/index.html
+          grep -q 'yb158DoseToolBtn' Yibei/web/index.html
+          grep -q 'yb-web-build" content="212"' Yibei/web/index.html
           grep -q '__ybNavJelly156' Yibei/web/index.html
           grep -q 'ybJellyFpsCard' Yibei/web/index.html
           grep -q 'yb-min-shell-build' Yibei/web/index.html
@@ -231,17 +292,17 @@ jobs:
           B=build/dd/Build/Products/Release-iphoneos
           ls -la "$B/"
           test -s "$B/Yibei.app/web/index.html" || fail 'index.html missing'
-          for kw in '医背 1.57' '__ybV157' 'yb157ToolsEntry' 'positionMemoBar157' '__ybNavJelly156' 'ybJellyFpsCard' '__ybStorage154' '__v154GetReviewMode' 'yibeiSpeech' '__ybV151' '__ybV152' 'pendingTodoItems152' 'dueTodoItems' 'yibeiLiveActivity' '__ybV149' '__ybV150Booted' 'v150-orb-morph' '__yb149ApplyNotifyStatus' '__ybV148Debug' '__m148FSRS'; do
+          for kw in '医背 1.58' '__ybV157' '__ybV158' 'yb158DoseToolBtn' 'yb157ToolsEntry' 'positionMemoBar157' '__ybNavJelly156' 'ybJellyFpsCard' '__ybStorage154' '__v154GetReviewMode' 'yibeiSpeech' '__ybV151' '__ybV152' 'pendingTodoItems152' 'dueTodoItems' 'yibeiLiveActivity' '__ybV149' '__ybV150Booted' 'v150-orb-morph' '__yb149ApplyNotifyStatus' '__ybV148Debug' '__m148FSRS'; do
             grep -q "$kw" "$B/Yibei.app/web/index.html" || fail "index missing $kw"
           done
-          plutil -p "$B/Yibei.app/Info.plist" | grep -q '"CFBundleShortVersionString" => "1.57"' || fail 'app version != 1.57'
-          plutil -p "$B/Yibei.app/Info.plist" | grep -q '"CFBundleVersion" => "211"' || fail 'app build != 211'
+          plutil -p "$B/Yibei.app/Info.plist" | grep -q '"CFBundleShortVersionString" => "1.58"' || fail 'app version != 1.58'
+          plutil -p "$B/Yibei.app/Info.plist" | grep -q '"CFBundleVersion" => "212"' || fail 'app build != 212'
           test -s "$B/Yibei.app/PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget" || fail 'widget binary missing'
           test -s "$B/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist" || fail 'widget Info.plist missing'
           grep -q 'NSSupportsLiveActivities' "$B/Yibei.app/Info.plist" || fail 'NSSupportsLiveActivities missing'
           plutil -p "$B/Yibei.app/PlugIns/YibeiLiveWidget.appex/Info.plist" | grep -q 'com.apple.widgetkit-extension' || fail 'widget extension point missing'
           test ! -e "$B/Yibei.app/web/legacy-1.47" || fail 'legacy-1.47 should be removed'
-          echo 'bundle contains 1.57 web + live widget'
+          echo 'bundle contains 1.58 web + live widget'
 
       - name: Package unsigned IPA
         run: |
@@ -251,23 +312,24 @@ jobs:
           rm -rf build/Payload/Yibei.app
           cp -R "$APP" build/Payload/Yibei.app
           cd build
-          zip -qry ../yibei-1.57-ios-unsigned.ipa Payload
+          zip -qry ../yibei-1.58-ios-unsigned.ipa Payload
           cd ..
-          ls -lh yibei-1.57-ios-unsigned.ipa
-          unzip -l yibei-1.57-ios-unsigned.ipa | head -30
-          unzip -l yibei-1.57-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
-          unzip -l yibei-1.57-ios-unsigned.ipa | grep -q 'PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget'
+          ls -lh yibei-1.58-ios-unsigned.ipa
+          unzip -l yibei-1.58-ios-unsigned.ipa | head -30
+          unzip -l yibei-1.58-ios-unsigned.ipa | grep -q 'Payload/Yibei.app/web/index.html'
+          unzip -l yibei-1.58-ios-unsigned.ipa | grep -q 'PlugIns/YibeiLiveWidget.appex/YibeiLiveWidget'
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.57-${{ github.run_number }}
-          name: 医背 1.57 iOS 未签名 IPA（build 211）
-          files: yibei-1.57-ios-unsigned.ipa
+          tag_name: v1.58-${{ github.run_number }}
+          name: 医背 1.58 iOS 未签名 IPA（build 212）
+          files: yibei-1.58-ios-unsigned.ipa
           body: |
-            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置医背 1.57 网页（build 211）与灵动岛扩展，支持 iPhone 17 ProMotion 120Hz 与无缝跟手果冻转场。
-            - 网页与壳版本 1.57（build 211），启用 CADisableMinimumFrameDurationOnPhone 解锁 120Hz 渲染帧率；设置页可切换果冻 60 / 120 帧。
-            - 1.57 新增：抽背翻面图片与查看器单击退出/双指缩放；备忘录光标和选取键键盘避让；复习档案儿童体重、药物换算、年龄/体重剂量尺；灵动岛到期红色与边界防重叠。
-            - 保留 1.56：上下级纯位移动画、宽卡抽背、固定上下题、语音条修复、60/120Hz 果冻与 iPhone 17 安全区适配。
-            - 热更新门禁：yb-min-shell-build=211，旧壳（build < 211）不热更 1.57 网页，保护旧包稳定。
-            - 请使用**同一 Apple ID** 通过 Sideloadly 覆盖安装本 IPA（切勿卸载重装，避免本机数据丢失）；覆盖前可先导出 JSON 备份，覆盖后打开 App 完成本地备份轮换。
+            自动构建的**未签名 IPA**：WKWebView 离线外壳，内置医背 1.58 网页（build 212）与灵动岛扩展，支持 iPhone 17 ProMotion 120Hz 与无缝跟手果冻转场。
+            - 1.58 抽背图片：正文中未设翻面的普通图正常显示，有翻面的图翻面后正常显示原图（兼容 media 令牌与 base64 图片翻面卡）；点击放大、支持双手缩放、再次单击图片退出查看。
+            - 1.58 剂量尺入编辑器：知识点编辑区工具栏新增「剂量尺」作药物剂量库（点+线段，点线段弹紧邻小窗填推荐剂量如 20～40mg/kg），插入正文生成剂量卡并自动同步到功能区药库；功能区保留「儿童体重计算」与「年龄 / 体重选药计算」，移除独立剂量尺页。
+            - 功能区计算：输入年龄或体重，选药物（界面手动添加 + 自动同步知识点内含剂量尺的药物）后，自动算出该儿童剂量、标准规格换算比例（算出剂量÷规格，如 350÷250=1.4 包/次）与每日服用次数；四种标准体重公式保留。
+            - 1.58 灵动岛：深墨绿底 + 到期红字/红徽章/红底条配色，新增精确到点刷新定时器，待办到期未完成一直显示并变红直至勾选完成。
+            - 其余保持 1.57 已验状态：备忘录选取键单点触发与光标键盘避让、知识点编辑选段确定键保持在键盘上方、知识库返回键原样式换色（日 #b85f49 / 夜 #e18a71）。
+            - 热更新门禁：yb-min-shell-build=212，网页 build 212；请使用**同一 Apple ID** 通过 Sideloadly 覆盖安装本 IPA（切勿卸载重装，避免本机数据丢失）。
