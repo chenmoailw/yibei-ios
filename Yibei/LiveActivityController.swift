@@ -150,12 +150,15 @@ final class LiveActivityController {
         guard storedEnabled else { return }
         let now = Date()
         // 下一个尚未进入 T-5 窗口的待办，距离进入窗口（at - 300s）的秒数
-        let intervals = pendingTodos.compactMap { todo -> TimeInterval? in
-            let wait = todo.at.timeIntervalSince(now) - 300.0
-            return wait > 0.5 ? wait : nil
+        var intervals: [TimeInterval] = []
+        for todo in pendingTodos {
+            let remain = todo.at.timeIntervalSince(now)
+            let entryWait = remain - 300.0
+            if entryWait > 0.5 { intervals.append(entryWait) }
+            if remain > 0.05 { intervals.append(remain + 0.15) }
         }
         guard let nextWait = intervals.min() else { return }
-        let timer = Timer(timeInterval: max(1.0, nextWait), repeats: false) { [weak self] _ in
+        let timer = Timer(timeInterval: max(0.5, nextWait), repeats: false) { [weak self] _ in
             guard let self = self else { return }
             self.windowTimer = nil
             self.refreshDisplay(reply: nil)
